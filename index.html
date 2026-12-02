@@ -383,6 +383,7 @@ function normalize(d) {
     t.you.forEach(g => { if (typeof g.e !== 'number') g.e = null; if (typeof g.turn !== 'number') g.turn = 1; });
     t.gens.forEach(g => { if (typeof g.turn !== 'number' || g.turn < 1) g.turn = 1; });
     if (typeof t.turn !== 'number' || t.turn < 1) t.turn = 1;
+    if (!t.notes || typeof t.notes !== 'object' || Array.isArray(t.notes)) t.notes = {};
     t.gens.forEach(g => {
       if (typeof g.id !== 'string' || !/^[a-z0-9-]+$/i.test(g.id)) g.id = uid();
       if (typeof g.e !== 'number') g.e = null;
@@ -624,6 +625,7 @@ function stillGenerating(t, g) {
 /* Next turn only moves the turn number; both timers keep doing what they were doing. Time is filed under the turn it started in. */
 function nextTurn(t) {
   if (!active(t)) return;
+  clearTimeout(noteTimer);
   t.turn += 1;
   const y = openYou(t), n = now();
   if (y) { y.e = n; t.you.push({ s: n, e: null, turn: t.turn }); }
@@ -870,6 +872,11 @@ function face(t) {
         <button class="btn" type="button" data-action="next-turn" ${ids(t)}>Next turn → ${t.turn + 1}</button>
         ${due ? `<button class="btn primary" type="button" data-action="still" ${ids(t, g)}>Still generating</button>` : ''}
       </div>
+      <div class="field">
+        <label for="turn-note">Turn ${t.turn} note</label>
+        <textarea class="inp" id="turn-note" rows="3" ${ids(t)} data-turn="${t.turn}" placeholder="What you asked for in turn ${t.turn}, what worked, what didn't">${esc(t.notes[t.turn] || '')}</textarea>
+        <span class="saved" id="note-saved" aria-live="polite"></span>
+      </div>
       <div class="legend" style="margin-top:12px">
         <span class="key"><i class="k-you"></i>Turn <span class="num" data-live="you-total" ${ids(t)}>${fmtClock(youMs(t, n))}</span></span>
         <span class="key"><i class="k-gen"></i>Generating <span class="num" data-live="gen-total" ${ids(t)}>${fmtClock(gensMs(t, n))}</span></span>
@@ -890,6 +897,7 @@ function turnRows(t) {
     <div class="row">
       <div>
         <div class="row-title">Turn ${k}${cur ? '<span class="tag">Current</span>' : ''}</div>
+        <p class="row-desc${t.notes[k] ? '' : ' empty'}" data-note-for="${t.id}-${k}">${t.notes[k] ? esc(t.notes[k]) : 'No note'}</p>
         <div class="row-meta"><span class="key"><i class="k-you"></i>Turn ${fmtClock(yMs)}</span> · <span class="key"><i class="k-gen"></i>Generating ${fmtClock(gMs)}</span>${gs.length ? ` · ${plural(gs.length, 'generation')}` : ''}${ys.length ? ` · started ${fmtDay(ys[0].s)}, ${fmtTime(ys[0].s)}` : ''}</div>
       </div>
       <div class="row-amt">${fmtClock(yMs + gMs)}</div>
@@ -1035,10 +1043,12 @@ function renderChrome(r) {
 }
 function render() {
   const r = route();
-  const focused = document.activeElement && document.activeElement.id;
+  const ae = document.activeElement, focused = ae && ae.id;
+  const sel = focused === 'turn-note' ? { tid: ae.dataset.tid, turn: ae.dataset.turn, a: ae.selectionStart, b: ae.selectionEnd } : null;
   renderChrome(r);
   $('#view').innerHTML = r.view === 'task' ? viewTask(r.t) : r.view === 'past' ? viewPast() : viewHome();
   document.querySelectorAll('.hm-scroll').forEach(el => { el.scrollLeft = el.scrollWidth; });
+  if (sel) { const el = $('#turn-note'); if (el && el.dataset.tid === sel.tid && el.dataset.turn === sel.turn) { el.focus(); el.setSelectionRange(sel.a, sel.b); } }
   updateLive();
 }
 
@@ -1244,7 +1254,7 @@ document.addEventListener('submit', e => {
   if (f.id === 'nt-form') {
     const name = $('#nt-name').value.trim();
     if (!name) { $('#nt-name').focus(); return; }
-    const t = { id: uid(), name, desc: $('#nt-desc').value.trim(), createdAt: now(), you: [], gens: [], manual: [], turn: 1, archived: false, finished: false };
+    const t = { id: uid(), name, desc: $('#nt-desc').value.trim(), createdAt: now(), you: [], gens: [], manual: [], turn: 1, notes: {}, archived: false, finished: false };
     state.tasks.push(t);
     ui.newOpen = false; ui.draftName = ''; ui.draftDesc = '';
     save(); location.hash = 't-' + t.id;
@@ -1276,11 +1286,21 @@ document.addEventListener('submit', e => {
   }
 });
 
+let noteTimer;
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'nt-name') ui.draftName = el.value;
   else if (el.id === 'nt-desc') ui.draftDesc = el.value;
   else if (el.id === 'backup-in') ui.backupText = el.value;
+  else if (el.id === 'turn-note') {
+    const t = getT(el.dataset.tid), k = +el.dataset.turn; if (!t || !k) return;
+    if (el.value.trim()) t.notes[k] = el.value; else delete t.notes[k];
+    const d = document.querySelector(`[data-note-for="${t.id}-${k}"]`);
+    if (d) { d.textContent = el.value.trim() ? el.value : 'No note'; d.classList.toggle('empty', !el.value.trim()); }
+    const sv = $('#note-saved'); if (sv) sv.textContent = '';
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => { save(); const s2 = $('#note-saved'); if (s2) s2.textContent = 'Saved'; }, 400);
+  }
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'chime') { ensureAudio(); state.settings.chime = e.target.checked; save(); renderChrome(route()); }
