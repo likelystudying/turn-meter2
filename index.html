@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Turn Meter 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one 720px column; Hubstaff strip and 15-minute check prompts on top of every view */
+:root{
+  --paper:#F1F3EF; --card:#FFFFFF; --raise:#F7F9F5;
+  --ink:#101613; --ink-2:#3C4742; --muted:#6B7871; --faint:#B4BEB8;
+  --line:#E2E7E0; --line-2:#EDF0EA; --line-hi:#CBD6CE;
+  --jade:#0F7B5A; --jade-hi:#12946B; --jade-soft:#DCEFE5; --jade-tick:#A5D8C1; --on-jade:#FFFFFF;
+  --flag:#C2493C; --flag-soft:#FBEAE7; --flag-line:#EBD7D4;
+  --amber:#93661F; --amber-soft:#F4EBD8; --amber-line:#E3D3B0;
+  --inverse:#101613; --on-inverse:#F1F3EF;
+  --heat-0:#E8ECE6; --heat-1:#DCEFE5; --heat-2:#A5D8C1; --heat-3:#4FA986; --heat-4:#0F7B5A;
+  --shadow:0 1px 2px rgba(16,22,19,.05), 0 10px 30px rgba(16,22,19,.06);
+  --sans:'Archivo',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'DM Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0E1210; --card:#161A17; --raise:#1C211D;
+    --ink:#E7EDE9; --ink-2:#BCC6C0; --muted:#8C968F; --faint:#5E6863;
+    --line:#282E2A; --line-2:#20251F; --line-hi:#3A423C;
+    --jade:#18A87A; --jade-hi:#22C08D; --jade-soft:#12332A; --jade-tick:#1A6046; --on-jade:#04140E;
+    --flag:#E4796A; --flag-soft:#38211E; --flag-line:#4C2B26;
+    --amber:#D6A54A; --amber-soft:#332918; --amber-line:#4A3C22;
+    --inverse:#E7EDE9; --on-inverse:#0E1210;
+    --heat-0:#20251F; --heat-1:#14332A; --heat-2:#1A6046; --heat-3:#1F8F68; --heat-4:#2AC294;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0E1210; --card:#161A17; --raise:#1C211D;
+  --ink:#E7EDE9; --ink-2:#BCC6C0; --muted:#8C968F; --faint:#5E6863;
+  --line:#282E2A; --line-2:#20251F; --line-hi:#3A423C;
+  --jade:#18A87A; --jade-hi:#22C08D; --jade-soft:#12332A; --jade-tick:#1A6046; --on-jade:#04140E;
+  --flag:#E4796A; --flag-soft:#38211E; --flag-line:#4C2B26;
+  --amber:#D6A54A; --amber-soft:#332918; --amber-line:#4A3C22;
+  --inverse:#E7EDE9; --on-inverse:#0E1210;
+  --heat-0:#20251F; --heat-1:#14332A; --heat-2:#1A6046; --heat-3:#1F8F68; --heat-4:#2AC294;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+
+*,*::before,*::after{ box-sizing:border-box }
+[hidden]{ display:none !important }
+html{ -webkit-text-size-adjust:100% }
+body{ margin:0; background:var(--paper); color:var(--ink); font-family:var(--sans); font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased }
+p,h1,h2{ margin:0 }
+button,input,textarea{ font:inherit; color:inherit }
+:is(button,a,input,textarea):focus-visible{ outline:2px solid var(--jade); outline-offset:2px }
+
+.wrap{
+  max-width:720px; margin:0 auto;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:26px 80px;
+}
+.eyebrow{ font-weight:600; text-transform:uppercase; letter-spacing:.1em; font-size:10.5px; color:var(--muted) }
+.num{ font-family:var(--mono); font-variant-numeric:tabular-nums }
+
+/* Top bar */
+.topbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:26px }
+.mark{ font-weight:700; letter-spacing:-.02em; font-size:19px; color:var(--ink); text-decoration:none }
+.linkbtn{ background:none; border:0; color:var(--muted); font-family:inherit; font-weight:600; font-size:13px; cursor:pointer; padding:7px 4px; border-radius:6px; text-decoration:none }
+.linkbtn:hover{ color:var(--jade) }
+.linkbtn.danger:hover{ color:var(--flag) }
+.top-note{ font-size:12.5px; color:var(--muted) }
+
+/* Running strip */
+.runbar{ display:flex; align-items:center; gap:10px; margin-bottom:16px; padding:9px 12px; border:1px solid var(--jade); border-radius:11px; background:var(--jade-soft) }
+.runbar-dot{ width:8px; height:8px; border-radius:999px; background:var(--jade); flex:none; animation:breathe 2s ease-in-out infinite }
+.runbar-what{ flex:1 1 auto; min-width:0; display:flex; align-items:baseline; gap:8px; color:inherit; text-decoration:none }
+.runbar-name{ font-weight:600; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.runbar-what:hover .runbar-name{ text-decoration:underline; text-underline-offset:2px }
+.runbar-turn{ font-size:12px; color:var(--ink-2); white-space:nowrap }
+.runbar-time{ font-family:var(--mono); font-size:13px; white-space:nowrap }
+.runbar-btn{ font-family:inherit; font-weight:600; font-size:12px; padding:5px 12px; border:1px solid var(--jade); border-radius:7px; background:var(--card); color:var(--jade); cursor:pointer; white-space:nowrap }
+.runbar-btn:hover{ background:var(--jade); color:var(--on-jade) }
+@media (max-width:420px){ .runbar-turn{ display:none } }
+
+/* Timer face */
+.face{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:26px 24px 22px; box-shadow:var(--shadow) }
+.face-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:14px; margin-bottom:22px }
+.face-top > div{ min-width:0 }
+.plate-name{ font-weight:700; font-size:20px; letter-spacing:-.02em; line-height:1.15; overflow-wrap:anywhere }
+.plate-sub{ margin-top:5px; font-size:13.5px; color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere }
+.state{ font-weight:600; text-transform:uppercase; letter-spacing:.09em; font-size:10px; padding:6px 11px; border-radius:999px; background:var(--line-2); color:var(--muted); white-space:nowrap }
+.state.on{ background:var(--jade-soft); color:var(--jade) }
+.state.paused{ background:var(--amber-soft); color:var(--amber) }
+.clock-dec{ font-size:.42em; letter-spacing:-.01em; color:var(--muted) }
+.clock{ margin-top:8px; font-family:var(--mono); font-weight:500; font-size:clamp(44px, 13vw, 64px); font-variant-numeric:tabular-nums; letter-spacing:-.035em; line-height:1 }
+.clock.idle{ color:var(--faint) }
+.clock.over{ color:var(--flag) }
+.clock-note{ margin-top:10px; font-size:13px; color:var(--muted) }
+.clock-note.over{ color:var(--flag) }
+.clock-note.brk{ color:var(--amber) }
+
+.rail{ display:flex; gap:2px; margin-top:22px; height:20px; align-items:flex-end }
+.tick{ flex:1; background:var(--line); border-radius:2px; height:6px; transition:height .25s, background-color .25s }
+.tick.q{ height:10px }
+.tick.filled{ background:var(--jade-tick); height:11px }
+.tick.head{ background:var(--jade); height:20px; animation:breathe 2s ease-in-out infinite }
+.tick.head.still{ background:var(--amber); animation:none }
+.tick.over{ background:var(--flag-line); height:11px }
+.rail-legend{ display:flex; justify-content:space-between; margin-top:8px; font-family:var(--mono); font-size:11px; color:var(--muted) }
+
+/* Forms and buttons */
+.field{ display:grid; gap:7px; margin-top:20px }
+.field > label{ font-weight:600; text-transform:uppercase; letter-spacing:.1em; font-size:10.5px; color:var(--muted) }
+.field.first{ margin-top:0 }
+.inp{ width:100%; background:var(--raise); border:1px solid var(--line); border-radius:9px; padding:11px 13px; color:var(--ink); font-size:14.5px }
+.inp:focus{ border-color:var(--jade); background:var(--card); outline:none }
+textarea.inp{ resize:vertical; min-height:64px; line-height:1.5 }
+.inp::placeholder{ color:var(--faint) }
+.saved{ font-size:12px; color:var(--muted); min-height:1.2em }
+
+.controls{ display:flex; gap:9px; margin-top:22px; flex-wrap:wrap }
+.btn{ font-family:inherit; font-weight:600; font-size:14px; padding:12px 20px; border-radius:9px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; flex:1; min-width:112px; transition:background-color .15s, border-color .15s, color .15s }
+.btn:hover{ background:var(--raise); border-color:var(--line-hi) }
+.btn.primary{ background:var(--jade); color:var(--on-jade); border-color:var(--jade) }
+.btn.primary:hover{ background:var(--jade-hi); border-color:var(--jade-hi) }
+.btn.danger{ color:var(--flag); border-color:var(--flag-line) }
+.btn.danger:hover{ background:var(--flag-soft); border-color:var(--flag) }
+.btn.sm{ flex:0 0 auto; min-width:0; padding:8px 14px; font-size:13px }
+
+/* Sections */
+.sec{ margin-top:30px }
+.sec-head{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:0 2px 12px }
+.sec-head .num{ font-size:11px; color:var(--muted) }
+.panel{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; box-shadow:var(--shadow) }
+.hint{ font-size:13px; color:var(--muted); line-height:1.55 }
+.empty{ text-align:center; padding:14px 8px; color:var(--muted); font-size:13.5px }
+
+/* Five-turn bar */
+.util{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:12px }
+.util-val{ font-family:var(--mono); font-size:22px; font-variant-numeric:tabular-nums }
+.util-of{ font-size:12.5px; color:var(--muted) }
+.split{ display:grid; grid-template-columns:repeat(var(--turns, 8), minmax(0,1fr)); gap:3px }
+.seg{ position:relative; height:7px; border-radius:999px; background:var(--line-2); overflow:hidden }
+.seg .fill{ position:absolute; inset:0 auto 0 0; width:0; border-radius:999px; background:var(--jade); transition:width .5s ease }
+.seg.paused .fill{ background:var(--amber) }
+.seg.over .fill{ background:var(--flag) }
+.legend{ display:flex; justify-content:space-between; gap:6px 12px; flex-wrap:wrap; margin-top:10px; font-size:12px; color:var(--muted) }
+.legend .over{ color:var(--flag); font-weight:600 }
+
+/* Turn rows */
+.row{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:start; padding:14px 0; border-bottom:1px solid var(--line-2) }
+.row:first-child{ padding-top:0 }
+.row:last-child{ border-bottom:0; padding-bottom:0 }
+.row-title{ font-size:14px; font-weight:600; display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.row-desc{ font-size:14px; color:var(--ink-2); margin-top:2px; white-space:pre-wrap; overflow-wrap:anywhere }
+.row-desc.empty{ color:var(--faint) }
+.row-meta{ font-size:12px; color:var(--muted); margin-top:4px }
+.row-links{ display:flex; gap:10px; margin-top:2px; margin-left:-4px }
+.row-links .linkbtn{ font-size:12px; padding:4px }
+.row-amt{ font-family:var(--mono); font-size:15px; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap }
+.row-over{ display:block; font-family:var(--mono); font-size:11.5px; color:var(--flag) }
+.x{ background:none; border:0; color:var(--faint); cursor:pointer; font-size:18px; line-height:1; padding:2px 6px 6px; border-radius:6px; margin-top:-2px }
+.x:hover{ color:var(--flag); background:var(--flag-soft) }
+.tag{ font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; padding:2px 7px; border-radius:999px; background:var(--jade-soft); color:var(--jade) }
+.tag.paused{ background:var(--amber-soft); color:var(--amber) }
+.edit-turn{ grid-column:1 / -1; margin-top:10px; padding:16px; border-radius:11px; background:var(--raise); border:1px solid var(--line) }
+.edit-turn .inp{ background:var(--card) }
+.edit-turn .controls{ margin-top:16px }
+.edit-turn .hint{ margin-top:2px; font-size:12.5px }
+.adj{ display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.adj .inp{ width:auto; padding:9px 11px }
+.adj select.inp{ padding-right:8px }
+.adj input[type="number"]{ width:68px }
+.adj input[type="date"]{ min-width:150px }
+.adj > span{ font-size:13px; color:var(--muted) }
+.confirm{ margin-top:12px }
+.confirm{ grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:10px 14px; flex-wrap:wrap; padding:10px 12px; margin-top:8px; border-radius:9px; background:var(--flag-soft); font-size:13.5px }
+.confirm .controls{ margin-top:0 }
+
+/* Home */
+.grand{ margin-bottom:24px }
+.grand-amt{ font-family:var(--mono); font-size:clamp(34px, 9vw, 48px); font-variant-numeric:tabular-nums; letter-spacing:-.035em; line-height:1.05; margin-top:8px }
+.grand-sub{ font-size:13px; color:var(--muted); margin-top:6px }
+.banner{ display:flex; align-items:center; justify-content:space-between; gap:10px 14px; flex-wrap:wrap; border:1px solid var(--amber-line); background:var(--amber-soft); border-radius:14px; padding:14px 16px; margin-bottom:20px; font-size:13.5px; color:var(--ink-2) }
+.banner .btn{ background:var(--card) }
+.cards{ list-style:none; margin:0; padding:0; display:grid; gap:10px }
+.card{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 14px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; color:inherit; text-decoration:none; box-shadow:var(--shadow); transition:border-color .15s, transform .15s }
+.card:hover{ border-color:var(--line-hi); transform:translateY(-1px) }
+.card-name{ display:block; font-weight:700; font-size:17px; letter-spacing:-.015em; overflow-wrap:anywhere }
+.card-meta{ display:block; font-size:12.5px; color:var(--muted); margin-top:4px }
+.card-amt{ display:block; font-family:var(--mono); font-size:17px; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap }
+.card-dur{ display:block; font-size:12px; color:var(--muted); margin-top:4px; text-align:right; white-space:nowrap }
+.card .split{ grid-column:1 / -1; margin-top:14px }
+.card .seg{ height:5px }
+.dot{ display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--jade); margin-right:8px; vertical-align:middle; animation:breathe 2s ease-in-out infinite }
+.dot.paused{ background:var(--amber); animation:none }
+.check{ display:inline-flex; gap:8px; align-items:center; cursor:pointer; font-size:13px; color:var(--muted) }
+.check input{ width:16px; height:16px; margin:0; accent-color:var(--jade) }
+.panel hr{ border:0; border-top:1px solid var(--line-2); margin:20px 0 16px }
+.err{ color:var(--flag); font-size:12.5px; margin-top:8px }
+.past-link{ display:flex; justify-content:flex-end; margin-top:10px }
+.foot{ margin-top:40px; display:flex; flex-direction:column; align-items:center; gap:12px }
+.theme{ display:flex; gap:2px; padding:2px; border-radius:999px; background:var(--line-2) }
+.theme-btn{ display:grid; place-items:center; width:32px; height:32px; padding:0; border:0; border-radius:999px; background:none; color:var(--muted); cursor:pointer; transition:color .12s, background-color .12s }
+.theme-btn:hover{ color:var(--ink-2) }
+.theme-btn.on{ background:var(--card); color:var(--jade); box-shadow:0 1px 2px rgba(16,22,19,.07) }
+.theme-btn svg{ width:15px; height:15px }
+
+/* Activity calendar */
+.hm-top{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:14px }
+.hm-read{ font-family:var(--mono); font-size:11.5px; color:var(--muted); text-align:right; font-variant-numeric:tabular-nums }
+.hm-read.on{ color:var(--ink-2) }
+.hm-scroll{ overflow-x:auto; padding-bottom:4px; scrollbar-width:thin }
+.hm-grid{ display:grid; grid-template-columns:26px repeat(53, minmax(8px, 1fr)); grid-template-rows:auto; gap:3px; min-width:calc(26px + 53 * 11px) }
+.hm-month{ width:0; overflow:visible; white-space:nowrap; font-family:var(--mono); font-size:10px; color:var(--muted); line-height:1.3 }
+.hm-gut{ position:sticky; left:0; z-index:1; background:var(--card); box-shadow:3px 0 0 var(--card) }
+.hm-day{ position:sticky; left:0; z-index:2; font-family:var(--mono); font-size:9.5px; color:var(--muted); line-height:1; align-self:center }
+.hm-cell{ display:block; aspect-ratio:1 / 1; border-radius:2px; background:var(--heat-0) }
+.hm-cell.l1{ background:var(--heat-1) } .hm-cell.l2{ background:var(--heat-2) }
+.hm-cell.l3{ background:var(--heat-3) } .hm-cell.l4{ background:var(--heat-4) }
+.hm-cell.today{ box-shadow:0 0 0 1.5px var(--ink) inset }
+.hm-cell.future{ background:transparent }
+.hm-cell[data-day]{ cursor:pointer }
+.hm-cell[data-day]:hover, .hm-cell.picked{ outline:1.5px solid var(--ink); outline-offset:1px }
+.hm-foot{ display:flex; justify-content:space-between; align-items:center; gap:10px 16px; flex-wrap:wrap; margin-top:14px; font-size:12px; color:var(--muted) }
+.hm-key{ display:flex; align-items:center; gap:3px; font-family:var(--mono); font-size:10.5px }
+.hm-key .hm-cell{ width:10px; height:10px; aspect-ratio:auto }
+.hm-key span:first-child{ margin-right:4px } .hm-key span:last-child{ margin-left:4px }
+.hm-stats{ display:flex; gap:6px 14px; flex-wrap:wrap }
+.hm-stats b{ font-family:var(--mono); font-weight:500; color:var(--ink); font-variant-numeric:tabular-nums }
+.backup-in{ font-family:var(--mono); font-size:12px }
+
+.toast{ position:fixed; left:50%; transform:translateX(-50%); bottom:calc(24px + env(safe-area-inset-bottom, 0px)); z-index:50; background:var(--inverse); color:var(--on-inverse); border-radius:11px; padding:13px 16px; font-size:13.5px; box-shadow:0 12px 32px rgba(16,22,19,.22); width:max-content; max-width:calc(100vw - 32px) }
+
+@keyframes breathe{ 0%,100%{ opacity:1 } 50%{ opacity:.35 } }
+@media (max-width:480px){
+  .face{ padding:22px 18px 18px }
+  .panel{ padding:16px }
+  .card{ padding:16px }
+}
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{ animation:none !important; transition:none !important }
+}
+
+/* ---------- Turn Meter 2 additions ---------- */
+:root{ --gen:#2F6DB5; --gen-soft:#E1EAF6; --gen-line:#B9CDEA }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --gen:#6EA0E6; --gen-soft:#16243A; --gen-line:#2A4268 } }
+:root[data-theme="dark"]{ --gen:#6EA0E6; --gen-soft:#16243A; --gen-line:#2A4268 }
+
+.state.gen{ background:var(--gen-soft); color:var(--gen) }
+.state.due{ background:var(--flag-soft); color:var(--flag) }
+.dot.gen{ background:var(--gen) }
+.dot.due{ background:var(--flag) }
+.dot.idle{ background:var(--faint); animation:none }
+.tag.gen{ background:var(--gen-soft); color:var(--gen) }
+.tag.due{ background:var(--flag-soft); color:var(--flag) }
+.btn.gen{ background:var(--gen); color:#fff; border-color:var(--gen) }
+.btn.gen:hover{ filter:brightness(1.08) }
+.flag{ color:var(--flag) }
+
+/* Hubstaff strip */
+.hub{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px; padding:10px 12px; border:1px solid var(--line); border-radius:11px; background:var(--card) }
+.hub.on{ border-color:var(--jade); background:var(--jade-soft) }
+.hub-pill{ font-weight:700; font-size:10.5px; letter-spacing:.09em; text-transform:uppercase; padding:5px 10px; border-radius:999px; background:var(--line-2); color:var(--muted); white-space:nowrap }
+.hub.on .hub-pill{ background:var(--jade); color:var(--on-jade) }
+.hub-what{ flex:1 1 200px; min-width:0; font-size:13.5px; color:var(--ink-2) }
+.hub-what a{ color:inherit; font-weight:600 }
+.hub-time{ font-family:var(--mono); font-size:13px; white-space:nowrap }
+
+/* 15-minute check boxes */
+.due-box{ display:flex; align-items:center; justify-content:space-between; gap:10px 14px; flex-wrap:wrap; margin-bottom:12px; padding:12px 14px; border:1px solid var(--flag); border-radius:12px; background:var(--flag-soft); font-size:13.5px }
+.due-box b{ font-weight:700 }
+.due-box .controls{ margin-top:0 }
+.sound-box{ border-color:var(--amber-line); background:var(--amber-soft) }
+
+/* Progress bar toward 4:30 with a 4:00 mark */
+.bar{ position:relative; height:8px; margin-top:4px }
+.bar-in{ display:flex; height:100%; border-radius:999px; overflow:hidden; background:var(--line-2) }
+.bar-you{ background:var(--jade); height:100%; transition:width .5s ease }
+.bar-gen{ background:var(--gen); height:100%; transition:width .5s ease }
+.bar-min{ position:absolute; top:-4px; bottom:-4px; width:2px; border-radius:1px; background:var(--ink-2) }
+.card .bar{ grid-column:1 / -1; margin-top:14px; height:6px }
+.key{ display:inline-flex; align-items:center; gap:5px }
+.key i{ width:9px; height:9px; border-radius:2px; display:inline-block }
+.key .k-you{ background:var(--jade) } .key .k-gen{ background:var(--gen) }
+
+.tick.g.filled{ background:var(--gen-line) }
+.tick.g.head{ background:var(--gen) }
+.tick.g.head.still{ background:var(--flag); animation:none }
+
+.stats{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:14px }
+.stat-val{ font-family:var(--mono); font-size:20px; font-variant-numeric:tabular-nums; margin-top:4px }
+.stat-sub{ font-size:12px; color:var(--muted); margin-top:2px }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar" id="topbar"></header>
+  <div id="hub"></div>
+  <div id="checks"></div>
+  <main id="view"></main>
+  <footer class="foot" id="foot"></footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script>
+(() => {
+'use strict';
+
+/* ---------- Rules ---------- */
+const MIN = 60e3, HOUR = 60 * MIN;
+const TARGET_MS = 4.5 * HOUR;   // aim: finish each task at 4:30
+const MIN_MS = 4 * HOUR;        // a task under 4:00 is rejected
+const TURNS = 5;                // turns (prompts) per task; soft limit
+const CHECK_MS = 15 * MIN;      // generation check interval, from each generation's start
+const KEY = 'turn-meter2.v1';
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const now = () => Date.now();
+const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const ids = (t, g) => `data-tid="${t.id}"${g ? ` data-gid="${g.id}"` : ''}`;
+
+/* ---------- Storage ---------- */
+let storageOK = true;
+const blank = () => ({ tasks: [], settings: { chime: true, theme: 'system' } });
+
+function valid(d) {
+  return d && Array.isArray(d.tasks) && d.tasks.every(t =>
+    t && typeof t.name === 'string' && Array.isArray(t.you) && Array.isArray(t.gens) &&
+    t.you.every(g => g && typeof g.s === 'number') && t.gens.every(g => g && typeof g.s === 'number'));
+}
+function normalize(d) {
+  d.settings = Object.assign({ chime: true, theme: 'system' }, d.settings || {});
+  d.tasks.forEach(t => {
+    if (typeof t.id !== 'string' || !/^[a-z0-9-]+$/i.test(t.id)) t.id = uid();
+    t.desc = t.desc || '';
+    t.createdAt = t.createdAt || now();
+    t.archived = !!t.archived;
+    t.finished = !!t.finished;
+    t.manual = Array.isArray(t.manual) ? t.manual.filter(m => m && typeof m.at === 'number' && typeof m.ms === 'number') : [];
+    t.you.forEach(g => { if (typeof g.e !== 'number') g.e = null; });
+    t.gens.forEach(g => {
+      if (typeof g.id !== 'string' || !/^[a-z0-9-]+$/i.test(g.id)) g.id = uid();
+      if (typeof g.e !== 'number') g.e = null;
+      g.note = g.note || '';
+      g.checks = Array.isArray(g.checks) ? g.checks : [];
+      if (typeof g.awaitingSince !== 'number') g.awaitingSince = null;
+      if (typeof g.nextDue !== 'number') g.nextDue = g.s + CHECK_MS * (g.checks.length + 1);
+    });
+  });
+  return d;
+}
+function load() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    localStorage.setItem(KEY + '.probe', '1');
+    localStorage.removeItem(KEY + '.probe');
+  } catch (e) { storageOK = false; }
+  if (raw) { try { const d = JSON.parse(raw); if (valid(d)) return normalize(d); } catch (e) {} }
+  return blank();
+}
+function save() {
+  if (!storageOK) return;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { storageOK = false; render(); }
+}
+
+let state = load();
+const ui = {
+  newOpen: false, editTask: false, editGen: null, confirm: null,
+  draftName: '', draftDesc: '', draftNote: '',
+  backupOpen: false, backupText: '', backupMsg: '', restorePending: null
+};
+
+/* ---------- Time math ---------- */
+const getT = id => state.tasks.find(t => t.id === id);
+const getG = (t, id) => t && t.gens.find(g => g.id === id);
+const openYou = t => { const g = t.you[t.you.length - 1]; return g && g.e == null ? g : null; };
+const openGen = t => t.gens.find(g => g.e == null) || null;
+const mode = t => openYou(t) ? 'you' : openGen(t) ? 'gen' : 'paused';
+const active = t => !t.archived && !t.finished;
+/* A generation counts from its start until it is marked done; while a 15-minute check is unanswered it stops at the check time. */
+const genEnd = (g, n) => g.e ?? g.awaitingSince ?? n;
+const genMs = (g, n = now()) => Math.max(0, genEnd(g, n) - g.s);
+const youMs = (t, n = now()) => t.you.reduce((a, g) => a + Math.max(0, (g.e ?? n) - g.s), 0);
+const gensMs = (t, n = now()) => t.gens.reduce((a, g) => a + genMs(g, n), 0);
+const manualMs = t => t.manual.reduce((a, m) => a + m.ms, 0);
+const taskMs = (t, n = now()) => Math.max(0, youMs(t, n) + gensMs(t, n) + manualMs(t));
+const findYou = () => state.tasks.find(t => openYou(t)) || null;
+const hubOn = () => !!findYou();
+const genIndex = (t, g) => t.gens.indexOf(g) + 1;
+/* The turn being worked on: while prompting, the next one; otherwise the last one sent. */
+const curTurn = t => mode(t) === 'you' ? t.gens.length + 1 : t.gens.length;
+function intervals(t, n = now()) {
+  const out = t.you.map(g => [g.s, g.e ?? n]);
+  t.gens.forEach(g => out.push([g.s, genEnd(g, n)]));
+  return out;
+}
+function lastActivity(t) { const n = now(); let m = t.createdAt || 0; intervals(t, n).forEach(([s, e]) => { m = Math.max(m, s, e); }); return m; }
+
+function fmtClock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`;
+}
+function fmtMS(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+const fmtDate = ts => new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+function hoursOf(ms) {
+  const m = Math.round(Math.max(0, ms) / 60000);
+  return { hm: `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, dec: (m / 60).toFixed(2) };
+}
+const fmtHD = ms => { const h = hoursOf(ms); return `${h.hm} (${h.dec})`; };
+const fmtTime = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function fmtDay(ts) {
+  const d = new Date(ts), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1);
+  if (d.toDateString() === t.toDateString()) return 'Today';
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+function fmtHM(ms) {
+  const m = Math.round(ms / 60000);
+  if (m <= 0) return ms > 0 ? '<1m' : '0m';
+  const h = Math.floor(m / 60), r = m % 60;
+  return h ? `${h}h ${String(r).padStart(2, '0')}m` : `${r}m`;
+}
+const turnLabel = k => `Turn ${k} of ${TURNS}`;
+const turnHtml = k => k > TURNS ? `<span class="flag">${turnLabel(k)}</span>` : turnLabel(k);
+function leftText(t, n) {
+  const ms = taskMs(t, n), d = TARGET_MS - ms;
+  if (d > 0) return `${fmtClock(d)} to 4:30${ms < MIN_MS ? ` · ${fmtClock(MIN_MS - ms)} to the 4:00 minimum` : ' · 4:00 minimum reached'}`;
+  return `4:30 reached · ${fmtClock(-d)} over`;
+}
+
+/* ---------- Day totals ---------- */
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function sodOf(ts) { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function nextDayOf(ts) { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1); return d.getTime(); }
+function dayKey(ts) { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function scopeTasks(scope) { return scope === 'all' ? state.tasks : state.tasks.filter(t => t.id === scope); }
+
+/* Counted task time per local day (your work + generation + manual). Overlapping generations each count, as the rules say. */
+function dailyTotals(tasks, n = now()) {
+  const map = new Map();
+  const add = (k, ms, name) => { let r = map.get(k); if (!r) { r = { ms: 0, names: new Set() }; map.set(k, r); } r.ms += ms; r.names.add(name); };
+  tasks.forEach(t => {
+    intervals(t, n).forEach(([s0, e]) => { let s = s0; while (s < e) { const b = Math.min(e, nextDayOf(s)); add(dayKey(s), b - s, t.name); s = b; } });
+    t.manual.forEach(m => add(dayKey(m.at), m.ms, t.name));
+  });
+  return map;
+}
+function clip(list, from, to) { return list.reduce((a, [s, e]) => { const x = Math.max(s, from), y = Math.min(e, to); return a + (y > x ? y - x : 0); }, 0); }
+function dayMs(tasks, from, n = now()) {
+  const to = nextDayOf(from); let ms = 0;
+  tasks.forEach(t => { ms += clip(intervals(t, n), from, to); t.manual.forEach(m => { if (m.at >= from && m.at < to) ms += m.ms; }); });
+  return Math.max(0, ms);
+}
+/* Hubstaff time = your work only (one task at a time, so no overlap). */
+function hubDayMs(from, n = now()) {
+  const to = nextDayOf(from);
+  return state.tasks.reduce((a, t) => a + clip(t.you.map(g => [g.s, g.e ?? n]), from, to), 0);
+}
+const heatLevel = ms => ms <= 0 ? 0 : ms < HOUR ? 1 : ms < 2 * HOUR ? 2 : ms < 4 * HOUR ? 3 : 4;
+const dayLabel = ts => new Date(ts).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+
+function heatmap(scope) {
+  const n = now(), tasks = scopeTasks(scope), map = dailyTotals(tasks, n);
+  const today = sodOf(n);
+  const start = new Date(today); start.setDate(start.getDate() - start.getDay() - 52 * 7);
+  let cells = '', months = '', lastMonth = -1, lastLabelCol = -9, totalMs = 0, activeDays = 0;
+  for (let w = 0; w < 53; w++) {
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(start); day.setDate(start.getDate() + w * 7 + d);
+      const ts = day.getTime();
+      if (day.getMonth() !== lastMonth && ts <= today + 6 * 864e5) {
+        if (w - lastLabelCol >= 3 && !(w === 0 && day.getDate() > 14)) {
+          months += `<span class="hm-month" style="grid-area:1/${w + 2}">${day.toLocaleDateString([], { month: 'short' })}</span>`;
+          lastLabelCol = w;
+        }
+        lastMonth = day.getMonth();
+      }
+      const area = `grid-area:${d + 2}/${w + 2}`;
+      if (ts > today) { cells += `<span class="hm-cell future" style="${area}"></span>`; continue; }
+      const r = map.get(dayKey(ts)), ms = r ? Math.max(0, r.ms) : 0, isToday = ts === today;
+      if (ms > 0) { totalMs += ms; activeDays++; }
+      const names = r && ms > 0 ? [...r.names].join(', ') : '';
+      cells += `<span class="hm-cell l${heatLevel(ms)}${isToday ? ' today' : ''}" style="${area}" data-day="${ts}" data-ms="${ms}" data-names="${esc(names)}"${isToday ? ` data-live="hm-today" data-scope="${scope}"` : ''} title="${esc(`${dayLabel(ts)}: ${fmtHM(ms)}`)}"></span>`;
+    }
+  }
+  let streak = 0;
+  for (let d = new Date(today); ; d.setDate(d.getDate() - 1)) {
+    const r = map.get(dayKey(d.getTime()));
+    if (r && Math.max(0, r.ms) > 0) streak++;
+    else if (d.getTime() === today) continue;
+    else break;
+    if (streak > 400) break;
+  }
+  const dayRows = `<span class="hm-gut" style="grid-area:1/1/9/2" aria-hidden="true"></span>` + [1, 3, 5].map(d => `<span class="hm-day" style="grid-area:${d + 2}/1">${DAY_NAMES[d]}</span>`).join('');
+  const todayMs = map.get(dayKey(today))?.ms || 0;
+  return `
+    <section class="sec hm" data-scope="${scope}">
+      <div class="sec-head"><span class="eyebrow">Activity</span><span class="eyebrow">Task hours counted per day</span></div>
+      <div class="panel">
+        <div class="hm-top"><span class="eyebrow">Last 12 months</span><span class="hm-read" aria-live="polite" data-default="Today · ${fmtHM(todayMs)}">Today · ${fmtHM(todayMs)}</span></div>
+        <div class="hm-scroll"><div class="hm-grid" role="img" aria-label="${esc(`${fmtHM(totalMs)} counted on ${plural(activeDays, 'day')} in the last 12 months`)}">${months}${dayRows}${cells}</div></div>
+        <div class="hm-foot">
+          <div class="hm-key" aria-label="Less than 1 hour to 4 hours or more"><span>Less</span><i class="hm-cell l0"></i><i class="hm-cell l1"></i><i class="hm-cell l2"></i><i class="hm-cell l3"></i><i class="hm-cell l4"></i><span>4h+</span></div>
+          <div class="hm-stats"><span><b>${fmtHM(totalMs)}</b> counted</span><span><b>${activeDays}</b> active ${activeDays === 1 ? 'day' : 'days'}</span><span><b>${streak}</b>-day streak</span></div>
+        </div>
+      </div>
+    </section>`;
+}
+
+/* ---------- Theme ---------- */
+const root = document.documentElement;
+let hostTheme = root.getAttribute('data-theme');
+function applyTheme() {
+  const t = state.settings.theme;
+  if (t === 'light' || t === 'dark') { if (root.getAttribute('data-theme') !== t) root.setAttribute('data-theme', t); }
+  else if (hostTheme) root.setAttribute('data-theme', hostTheme);
+  else root.removeAttribute('data-theme');
+}
+try {
+  new MutationObserver(() => {
+    const v = root.getAttribute('data-theme'), t = state.settings.theme;
+    if (t === 'light' || t === 'dark') { if (v !== t) { hostTheme = v; applyTheme(); } }
+    else hostTheme = v;
+  }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+} catch (e) {}
+const THEME_ICONS = {
+  light: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.13 1.13M11.67 11.67l1.13 1.13M12.8 3.2l-1.13 1.13M4.33 11.67L3.2 12.8"/></svg>',
+  dark: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.2 10.1A5.8 5.8 0 0 1 5.9 2.8a5.9 5.9 0 1 0 7.3 7.3z"/></svg>',
+  system: '<svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.4" fill="none"/><path d="M8 2.6a5.4 5.4 0 0 1 0 10.8z" fill="currentColor" stroke="none"/></svg>'
+};
+
+/* ---------- Actions ---------- */
+/* Every action reports what changed, including whether the Hubstaff timer should flip. */
+function commit(msgs, hubBefore) {
+  const after = hubOn();
+  if (hubBefore !== after) msgs.push(after ? 'Hubstaff: start the timer.' : 'Hubstaff: stop the timer — no task needs you right now.');
+  save(); render();
+  if (msgs.length) toast(msgs.join(' '));
+}
+function closeYouElsewhere(except) {
+  let closed = null;
+  state.tasks.forEach(t => { if (t !== except) { const g = openYou(t); if (g) { g.e = now(); closed = t; } } });
+  return closed;
+}
+function startWork(t) {
+  if (!active(t) || mode(t) !== 'paused') return;
+  const hb = hubOn(), msgs = [];
+  const other = closeYouElsewhere(t);
+  if (other) msgs.push(`Paused ${other.name}.`);
+  t.you.push({ s: now(), e: null });
+  commit(msgs, hb);
+}
+function pauseWork(t) {
+  const g = openYou(t); if (!g) return;
+  const hb = hubOn();
+  g.e = now();
+  commit([`Paused ${t.name}.`], hb);
+}
+function sendPrompt(t) {
+  const y = openYou(t); if (!y || !active(t)) return;
+  const hb = hubOn(), n = now();
+  y.e = n;
+  const g = { id: uid(), s: n, e: null, note: (ui.draftNote || '').trim(), checks: [], awaitingSince: null, nextDue: n + CHECK_MS };
+  t.gens.push(g);
+  ui.draftNote = '';
+  commit([`${t.name}: turn ${genIndex(t, g)} generating. First check at ${fmtTime(g.nextDue)}.`], hb);
+}
+function stillGenerating(t, g) {
+  if (!g || g.e != null || g.awaitingSince == null) return;
+  const n = now(), hb = hubOn();
+  g.checks.push({ due: g.awaitingSince, at: n, ans: 'still' });
+  g.awaitingSince = null;
+  g.nextDue = g.s + CHECK_MS * (Math.floor((n - g.s) / CHECK_MS) + 1);
+  commit([`${t.name}: still generating. Next check at ${fmtTime(g.nextDue)}.`], hb);
+}
+function doneGenerating(t, g) {
+  if (!g || g.e != null) return;
+  const n = now(), hb = hubOn();
+  if (g.awaitingSince != null) {
+    g.checks.push({ due: g.awaitingSince, at: n, ans: 'done' });
+    g.e = g.awaitingSince; g.awaitingSince = null;
+  } else g.e = n;
+  commit([`${t.name}: turn ${genIndex(t, g)} generated for ${fmtClock(genMs(g))}. Start working on it when you're ready.`], hb);
+}
+function stopAll(t) {
+  const n = now(), y = openYou(t); if (y) y.e = n;
+  const g = openGen(t); if (g) { g.e = g.awaitingSince ?? n; g.awaitingSince = null; }
+}
+function finishTask(t) {
+  if (!active(t)) return;
+  const hb = hubOn();
+  stopAll(t); t.finished = true; t.finishedAt = now();
+  commit([`${t.name} finished: ${fmtHD(taskMs(t))}.`], hb);
+}
+function unfinishTask(t) { if (!t.finished) return; t.finished = false; delete t.finishedAt; commit([`${t.name} reopened.`], hubOn()); }
+function archive(t) {
+  const hb = hubOn();
+  stopAll(t); t.archived = true; t.archivedAt = now();
+  location.hash = '';
+  commit([`Moved ${t.name} to past tasks.`], hb);
+}
+function unarchive(t) { t.archived = false; delete t.archivedAt; commit([`${t.name} is back in current tasks.`], hubOn()); }
+
+/* ---------- Pieces ---------- */
+function route() {
+  const h = location.hash.slice(1);
+  if (h === 'past') return { view: 'past' };
+  if (h.startsWith('t-')) { const t = getT(h.slice(2)); if (t) return { view: 'task', t }; }
+  return { view: 'home' };
+}
+function barParts(t, n) {
+  const you = Math.max(0, youMs(t, n) + manualMs(t)), gen = gensMs(t, n), scale = Math.max(TARGET_MS, you + gen);
+  return { you: you / scale * 100, gen: gen / scale * 100, min: MIN_MS / scale * 100 };
+}
+function bar(t) {
+  const b = barParts(t, now());
+  return `<div class="bar" data-live="bar" ${ids(t)} role="img" aria-label="${esc(`${fmtClock(taskMs(t))} of 4:30`)}">
+    <div class="bar-in"><span class="bar-you" style="width:${b.you}%"></span><span class="bar-gen" style="width:${b.gen}%"></span></div>
+    <i class="bar-min" style="left:${b.min}%" title="4:00 minimum"></i></div>`;
+}
+function checkRail(t, g) {
+  const n = now(), into = g.awaitingSince != null ? CHECK_MS : (n - g.s) - (g.nextDue - CHECK_MS - g.s);
+  const mins = Math.max(0, Math.min(15, Math.floor(into / MIN)));
+  let h = '';
+  for (let i = 0; i < 15; i++) {
+    let c = 'tick g';
+    if (g.awaitingSince != null) c += i === 14 ? ' head still' : ' filled';
+    else if (i < mins) c += ' filled';
+    else if (i === mins) c += ' head';
+    else if ((i + 1) % 5 === 0) c += ' q';
+    h += `<span class="${c}"></span>`;
+  }
+  return h;
+}
+function nextCheckText(g, n) {
+  if (g.awaitingSince != null) return `Counting stopped at the ${fmtTime(g.awaitingSince)} check. Still generating?`;
+  return `Next check in ${fmtMS(g.nextDue - n)} (${fmtTime(g.nextDue)})`;
+}
+function confirmBox(msg, action, attrs) {
+  return `<div class="confirm" role="alert"><span>${msg}</span><div class="controls"><button class="btn sm danger" type="button" data-action="${action}" ${attrs}>Delete</button><button class="btn sm" type="button" data-action="cancel-confirm">Keep</button></div></div>`;
+}
+function stateOf(t) {
+  if (t.finished) return { label: 'Finished', cls: 'on', dot: 'idle' };
+  if (t.archived) return { label: 'Past', cls: '', dot: 'idle' };
+  const m = mode(t);
+  if (m === 'you') return { label: 'You', cls: 'on', dot: '' };
+  if (m === 'gen') return openGen(t).awaitingSince != null ? { label: 'Check due', cls: 'due', dot: 'due' } : { label: 'Generating', cls: 'gen', dot: 'gen' };
+  return { label: t.gens.length || t.you.length ? 'Paused' : 'Ready', cls: 'paused', dot: 'paused' };
+}
+
+/* ---------- Home ---------- */
+function hubStats() {
+  const n = now(), today = sodOf(n);
+  const cur = state.tasks.filter(active);
+  return `
+    <section class="panel" style="margin-bottom:22px">
+      <div class="stats">
+        <div><div class="eyebrow">Hubstaff today</div><div class="stat-val" data-live="hub-today">${fmtClock(hubDayMs(today, n))}</div><div class="stat-sub">Your work only</div></div>
+        <div><div class="eyebrow">Task time today</div><div class="stat-val" data-live="task-today">${fmtClock(dayMs(state.tasks, today, n))}</div><div class="stat-sub">Your work + generation</div></div>
+        <div><div class="eyebrow">Current tasks</div><div class="stat-val" data-live="grand">${fmtClock(cur.reduce((a, t) => a + taskMs(t, n), 0))}</div><div class="stat-sub">${plural(cur.length, 'task')} · target 4:30 each</div></div>
+      </div>
+    </section>`;
+}
+function viewHome() {
+  const all = state.tasks;
+  const ts = all.filter(t => !t.archived).sort((a, b) => (a.finished - b.finished) || (lastActivity(b) - lastActivity(a)));
+  const past = all.length - ts.length;
+  const showForm = ui.newOpen || ts.length === 0;
+  return `
+    ${!storageOK ? `<div class="banner"><span>This browser is blocking storage, so tasks will be lost when you close the page.</span></div>` : ''}
+    ${hubStats()}
+    ${showForm ? newTaskForm(all.length === 0, ts.length > 0) : ''}
+    ${ts.length ? `<ul class="cards" style="${showForm ? 'margin-top:22px' : ''}">${ts.map(taskCard).join('')}</ul>` : ''}
+    <div class="past-link"><a class="linkbtn" href="#past">Past tasks${past ? ` (${past})` : ''} →</a></div>
+    <div class="controls" style="margin-top:12px">
+      ${showForm ? '' : `<button class="btn primary" type="button" data-action="new-open">New task</button>`}
+      <button class="btn" type="button" data-action="backup-toggle" aria-expanded="${ui.backupOpen}">Backup and restore</button>
+    </div>
+    ${ui.backupOpen ? backupPanel() : ''}
+    ${all.length ? heatmap('all') : ''}`;
+}
+function viewPast() {
+  const n = now();
+  const ts = state.tasks.filter(t => t.archived).sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
+  return `
+    <section class="grand">
+      <div class="eyebrow">Past tasks</div>
+      <div class="grand-amt">${fmtClock(ts.reduce((a, t) => a + taskMs(t, n), 0))}</div>
+      <div class="grand-sub">${plural(ts.length, 'task')}</div>
+    </section>
+    ${ts.length ? `<ul class="cards">${ts.map(taskCard).join('')}</ul>`
+      : `<div class="panel"><p class="empty">No past tasks yet. To move one here, open it and choose <b>Move to past tasks</b> at the bottom.</p></div>`}`;
+}
+function newTaskForm(first, canCancel) {
+  return `
+    <form class="face" id="nt-form" autocomplete="off">
+      <div class="face-top"><h2 class="plate-name">${first ? 'Create your first task' : 'New task'}</h2>${canCancel ? '<button type="button" class="linkbtn" data-action="new-close">Cancel</button>' : ''}</div>
+      <div class="field first"><label for="nt-name">Name</label><input class="inp" type="text" id="nt-name" maxlength="80" required placeholder="Task A · violin-coach" value="${esc(ui.draftName)}"></div>
+      <div class="field"><label for="nt-desc">Description</label><textarea class="inp" id="nt-desc" rows="2" maxlength="800" placeholder="Repo, Taiga ID, features for this session">${esc(ui.draftDesc)}</textarea></div>
+      <div class="controls"><button class="btn primary" type="submit">Create task</button></div>
+    </form>`;
+}
+function cardMeta(t, n) {
+  if (t.finished) return `Finished ${fmtDate(t.finishedAt || t.createdAt)} · ${plural(t.gens.length, 'turn')}${t.archived ? ' · past' : ''}`;
+  if (t.archived) return `Moved to past ${fmtDate(t.archivedAt || t.createdAt)} · ${plural(t.gens.length, 'turn')}`;
+  const m = mode(t), k = curTurn(t);
+  if (m === 'you') return `You · ${turnHtml(k)}`;
+  if (m === 'gen') {
+    const g = openGen(t);
+    return g.awaitingSince != null ? `<span class="flag">Check due · still generating?</span> · ${turnHtml(k)}`
+      : `Generating · ${turnHtml(k)} · check in <span class="num" data-live="next-short" ${ids(t, g)}>${fmtMS(g.nextDue - n)}</span>`;
+  }
+  return t.gens.length ? `Paused · ${t.gens.length} of ${TURNS} turns sent` : (t.you.length ? 'Paused · prompting turn 1' : 'Not started');
+}
+function taskCard(t) {
+  const n = now(), st = stateOf(t);
+  return `
+    <li><a class="card" href="#t-${t.id}">
+      <span><span class="card-name"><span class="dot ${st.dot}"></span>${esc(t.name)}</span><span class="card-meta">${cardMeta(t, n)}</span></span>
+      ${t.finished
+        ? `<span><span class="card-amt">${fmtHD(taskMs(t))}</span><span class="card-dur">h:mm (hours)</span></span>`
+        : `<span><span class="card-amt" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</span><span class="card-dur">of 04:30:00</span></span>`}
+      ${bar(t)}
+    </a></li>`;
+}
+function backupPanel() {
+  const pending = ui.restorePending;
+  return `
+    <section class="panel" style="margin-top:12px">
+      <div class="sec-head" style="padding:0 0 8px"><span class="eyebrow">Backup and restore</span><button class="linkbtn" type="button" data-action="backup-toggle">Close</button></div>
+      <p class="hint">Tasks are saved in this browser only. Copy a backup to keep it safe or to move it to another device.</p>
+      <div class="controls" style="margin-top:14px"><button class="btn sm" type="button" data-action="copy-backup">Copy backup</button></div>
+      <div class="field"><label for="backup-in">Paste a backup to restore it</label><textarea class="inp backup-in" id="backup-in" rows="4" spellcheck="false" placeholder='{"tasks":[ ... ]}'>${esc(ui.backupText)}</textarea></div>
+      ${pending
+        ? `<div class="confirm" role="alert" style="background:var(--amber-soft)"><span>Replace your ${plural(state.tasks.length, 'task')} with the ${plural(pending.tasks.length, 'task')} in this backup?</span><div class="controls"><button class="btn sm primary" type="button" data-action="restore">Replace</button><button class="btn sm" type="button" data-action="cancel-restore">Keep current</button></div></div>`
+        : `<div class="controls" style="margin-top:12px"><button class="btn sm" type="button" data-action="ask-restore">Restore</button></div>`}
+      <p class="hint" id="backup-msg" style="margin-top:10px" aria-live="polite">${esc(ui.backupMsg)}</p>
+    </section>`;
+}
+
+/* ---------- Task ---------- */
+function viewTask(t) {
+  const n = now(), y = youMs(t, n), gm = gensMs(t, n), mm = manualMs(t);
+  return `
+    ${face(t)}
+    <section class="sec">
+      <div class="sec-head"><span class="eyebrow">Task total</span><span class="eyebrow">Target 4:30 · minimum 4:00</span></div>
+      <div class="panel">
+        <div class="util"><span class="util-val" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</span><span class="util-of">of 04:30:00 · <span class="num" data-live="task-hd" ${ids(t)}>${fmtHD(taskMs(t, n))}</span> for Labelbox</span></div>
+        ${bar(t)}
+        <div class="legend" style="margin-top:12px">
+          <span class="key"><i class="k-you"></i>Your work <span class="num" data-live="you-total" ${ids(t)}>${fmtClock(y)}</span></span>
+          <span class="key"><i class="k-gen"></i>Generation <span class="num" data-live="gen-total" ${ids(t)}>${fmtClock(gm)}</span></span>
+          ${mm ? `<span>Manual ${mm > 0 ? '+' : '−'}<span class="num">${fmtClock(Math.abs(mm))}</span></span>` : ''}
+        </div>
+        ${active(t) ? `<p class="hint" style="margin-top:8px" data-live="task-left" ${ids(t)}>${leftText(t, n)}</p>` : ''}
+      </div>
+    </section>
+    <section class="sec">
+      <div class="sec-head"><span class="eyebrow">Turns</span><span class="eyebrow">${t.gens.length} of ${TURNS}</span></div>
+      <div class="panel">${t.gens.length ? t.gens.map((g, i) => genRow(t, g, i)).join('') : '<p class="empty">No prompts sent yet.</p>'}</div>
+    </section>
+    <section class="sec">
+      ${ui.editTask ? editTaskForm(t)
+        : ui.confirm === 'task:' + t.id ? `<div class="panel">${confirmBox(`Delete ${esc(t.name)} and all its time? This can't be undone.`, 'delete-task', ids(t))}</div>`
+        : `<div class="row-links" style="justify-content:center;flex-wrap:wrap;margin:0"><button class="linkbtn" type="button" data-action="edit-task" ${ids(t)}>Edit task / adjust time</button>${t.archived
+            ? `<button class="linkbtn" type="button" data-action="unarchive" ${ids(t)}>Move back to current tasks</button>`
+            : `<button class="linkbtn" type="button" data-action="archive" ${ids(t)}>Move to past tasks</button>`}<button class="linkbtn danger" type="button" data-action="ask-delete-task" ${ids(t)}>Delete task</button></div>`}
+    </section>
+    ${heatmap(t.id)}`;
+}
+
+function face(t) {
+  const n = now(), st = stateOf(t);
+  const top = `
+    <div class="face-top">
+      <div><h1 class="plate-name">${esc(t.name)}</h1>${t.desc ? `<p class="plate-sub">${esc(t.desc)}</p>` : ''}</div>
+      <span class="state ${st.cls}">${st.label}</span>
+    </div>`;
+  const finishBtn = `<button class="btn" type="button" data-action="finish-task" ${ids(t)}>Finish task</button>`;
+  const bigTotal = () => { const h = hoursOf(taskMs(t, n)); return `<div class="clock">${h.hm}<span class="clock-dec"> (${h.dec})</span></div>`; };
+
+  if (t.archived) return `
+    <section class="face">${top}
+      <div class="eyebrow">Total across ${plural(t.gens.length, 'turn')}</div>
+      ${t.finished ? bigTotal() : `<div class="clock">${fmtClock(taskMs(t, n))}</div>`}
+      <div class="clock-note">Moved to past tasks on ${fmtDate(t.archivedAt || n)}. Move it back to keep working.</div>
+      <div class="controls"><button class="btn primary" type="button" data-action="unarchive" ${ids(t)}>Move back to current tasks</button></div>
+    </section>`;
+  if (t.finished) {
+    const ms = taskMs(t, n), h = hoursOf(ms);
+    return `
+    <section class="face">${top}
+      <div class="eyebrow">Finished after ${plural(t.gens.length, 'turn')}</div>
+      ${bigTotal()}
+      <div class="clock-note${ms < MIN_MS ? ' over' : ''}">${h.hm.replace(':', ' h ')} min = ${h.dec} hours · finished ${fmtDate(t.finishedAt || n)}${ms < MIN_MS ? ' · under the 4:00 minimum' : ''}</div>
+      <div class="controls"><button class="btn" type="button" data-action="unfinish-task" ${ids(t)}>Reopen task</button></div>
+    </section>`;
+  }
+
+  const m = mode(t);
+  if (m === 'you') {
+    const y = openYou(t), k = curTurn(t);
+    return `
+    <section class="face">${top}
+      <div class="eyebrow">${turnHtml(k)} · task time</div>
+      <div class="clock" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</div>
+      <div class="clock-note">You've been working for <span class="num" data-live="you-now" ${ids(t)}>${fmtClock(n - y.s)}</span> · Hubstaff on</div>
+      <div class="field">
+        <label for="prompt-note">Turn ${k} prompt note (optional)</label>
+        <textarea class="inp" id="prompt-note" rows="2" placeholder="What this prompt asks for">${esc(ui.draftNote)}</textarea>
+      </div>
+      <div class="controls" style="margin-top:12px">
+        <button class="btn gen" type="button" data-action="send" ${ids(t)}>Prompt sent → generating</button>
+        <button class="btn" type="button" data-action="pause" ${ids(t)}>Pause</button>
+        ${finishBtn}
+      </div>
+      <p class="hint" style="margin-top:10px">Press <b>Prompt sent</b> right after you submit the prompt. Generation time starts then, with a check every 15 minutes.</p>
+    </section>`;
+  }
+  if (m === 'gen') {
+    const g = openGen(t), k = genIndex(t, g), due = g.awaitingSince != null;
+    return `
+    <section class="face">${top}
+      <div class="eyebrow">${turnHtml(k)} · generation time</div>
+      <div class="clock" data-live="gen-clock" ${ids(t, g)}>${fmtClock(genMs(g, n))}</div>
+      <div class="clock-note${due ? ' over' : ''}" data-live="next-check" ${ids(t, g)}>${nextCheckText(g, n)}</div>
+      <div class="rail" data-live="check-rail" ${ids(t, g)} aria-hidden="true">${checkRail(t, g)}</div>
+      <div class="rail-legend" aria-hidden="true"><span>0</span><span>5</span><span>10</span><span>15 min</span></div>
+      ${g.note ? `<p class="plate-sub" style="margin-top:14px">${esc(g.note)}</p>` : ''}
+      <div class="controls">
+        ${due ? `<button class="btn primary" type="button" data-action="still" ${ids(t, g)}>Still generating</button>` : ''}
+        <button class="btn ${due ? '' : 'gen'}" type="button" data-action="done-gen" ${ids(t, g)}>Done generation</button>
+        ${finishBtn}
+      </div>
+      <p class="hint" style="margin-top:10px">Task time <span class="num" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</span> of 04:30:00. Work on another task while this one generates.</p>
+    </section>`;
+  }
+  const k = t.gens.length;
+  return `
+    <section class="face">${top}
+      <div class="eyebrow">${k ? `${k} of ${TURNS} turns sent` : 'No turns yet'} · task time</div>
+      <div class="clock${taskMs(t, n) ? '' : ' idle'}" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</div>
+      <div class="clock-note">Nothing is counting for this task.</div>
+      <div class="controls">
+        <button class="btn primary" type="button" data-action="work" ${ids(t)}>${k ? 'Start working (review / prompt)' : 'Start working on turn 1'}</button>
+        ${finishBtn}
+      </div>
+      <p class="hint" style="margin-top:10px">Starting work here pauses your work in any other task. Space bar also starts and pauses.</p>
+    </section>`;
+}
+
+function genRow(t, g, i) {
+  const n = now(), open = g.e == null, due = open && g.awaitingSince != null;
+  const tag = open ? `<span class="tag ${due ? 'due' : 'gen'}">${due ? 'Check due' : 'Generating'}</span>` : '';
+  const end = g.e ?? g.awaitingSince;
+  const stills = g.checks.filter(c => c.ans === 'still').length;
+  const late = g.checks.filter(c => c.at - c.due > MIN).length;
+  const meta = `${fmtDay(g.s)}, sent ${fmtTime(g.s)}${end ? ` · until ${fmtTime(end)}` : ''} · ${stills ? plural(stills, 'check') + ' confirmed' : 'no checks yet'}${late ? ` · ${late} answered late` : ''}`;
+  const amt = `<div class="row-amt"><span data-live="gen-clock" ${ids(t, g)}>${fmtClock(genMs(g, n))}</span></div>`;
+  if (ui.editGen === g.id) return `
+    <div class="row editing">
+      <div><div class="row-title">Turn ${i + 1}${tag}</div><div class="row-meta">${esc(meta)}</div></div>
+      ${amt}
+      <form class="edit-turn" ${ids(t, g)} autocomplete="off">
+        <div class="field first"><label for="eg-note">Prompt note</label><textarea class="inp" id="eg-note" rows="2">${esc(g.note)}</textarea></div>
+        <div class="controls"><button class="btn sm primary" type="submit">Save</button><button type="button" class="btn sm" data-action="cancel-edit-gen">Cancel</button></div>
+        ${ui.confirm === 'gen:' + g.id
+          ? confirmBox(`Delete turn ${i + 1} and its ${fmtClock(genMs(g, n))} of generation time? This can't be undone.`, 'delete-gen', ids(t, g))
+          : `<div class="row-links" style="margin-top:10px"><button class="linkbtn danger" type="button" data-action="ask-delete-gen" ${ids(t, g)}>Delete turn</button></div>`}
+      </form>
+    </div>`;
+  return `
+    <div class="row">
+      <div>
+        <div class="row-title">${i + 1 > TURNS ? `<span class="flag">Turn ${i + 1}</span>` : `Turn ${i + 1}`}${tag}</div>
+        <p class="row-desc${g.note ? '' : ' empty'}">${g.note ? esc(g.note) : 'No note'}</p>
+        <div class="row-meta">${esc(meta)}</div>
+        <div class="row-links"><button class="linkbtn" type="button" data-action="edit-gen" ${ids(t, g)}>Edit</button></div>
+      </div>
+      ${amt}
+    </div>`;
+}
+
+function todayInput() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function editTaskForm(t) {
+  const manualList = t.manual.map(m => `${m.ms > 0 ? '+' : '−'}${fmtClock(Math.abs(m.ms))} on ${new Date(m.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}`).join(', ');
+  return `
+    <form class="panel edit-task" ${ids(t)} autocomplete="off">
+      <div class="field first"><label for="et-name">Name</label><input class="inp" type="text" id="et-name" maxlength="80" required value="${esc(t.name)}"></div>
+      <div class="field"><label for="et-desc">Description</label><textarea class="inp" id="et-desc" rows="2" maxlength="800">${esc(t.desc)}</textarea></div>
+      <div class="field">
+        <label for="et-h">Adjust time manually</label>
+        <div class="adj">
+          <select class="inp" id="et-sign" aria-label="Add or remove"><option value="1">Add</option><option value="-1">Remove</option></select>
+          <input class="inp num" type="number" id="et-h" min="0" max="24" step="1" inputmode="numeric" placeholder="0" aria-label="Hours"><span>h</span>
+          <input class="inp num" type="number" id="et-m" min="0" max="59" step="1" inputmode="numeric" placeholder="0" aria-label="Minutes"><span>m</span>
+          <span>on</span>
+          <input class="inp" type="date" id="et-date" value="${todayInput()}" max="${todayInput()}" aria-label="Day the work happened">
+        </div>
+        <p class="hint">To fix a mistake, such as a generation you marked done late. It counts toward task time and the calendar, not Hubstaff time.</p>
+        ${manualList ? `<p class="hint">Adjusted so far: <span class="num">${esc(manualList)}</span> · <button class="linkbtn" type="button" data-action="clear-manual" ${ids(t)} style="font-size:12.5px;padding:2px">Clear</button></p>` : ''}
+      </div>
+      <div class="controls"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-action="cancel-edit-task">Cancel</button></div>
+    </form>`;
+}
+
+/* ---------- Render ---------- */
+function renderChrome(r) {
+  $('#topbar').innerHTML = r.view === 'task' && r.t.archived
+    ? `<a class="mark" href="#">Turn Meter 2</a><a class="linkbtn" href="#past">← Past tasks</a>`
+    : r.view === 'home'
+      ? `<a class="mark" href="#">Turn Meter 2</a><span class="top-note">4:30 per task · ${TURNS} turns · checks every 15 min</span>`
+      : `<a class="mark" href="#">Turn Meter 2</a><a class="linkbtn" href="#">← All tasks</a>`;
+
+  const y = findYou();
+  const genCount = state.tasks.filter(t => active(t) && mode(t) === 'gen').length;
+  const here = y && r.view === 'task' && r.t === y;
+  $('#hub').innerHTML = `
+    <div class="hub${y ? ' on' : ''}" role="status">
+      <span class="hub-pill">Hubstaff ${y ? 'on' : 'off'}</span>
+      <span class="hub-what">${y
+        ? `You're in <a href="#t-${y.id}">${esc(y.name)}</a> · ${turnHtml(curTurn(y))}${genCount ? ` · ${genCount} generating` : ''}`
+        : genCount ? `${plural(genCount, 'task')} generating, none needs you. Stop the Hubstaff timer.` : 'No task needs you. Hubstaff timer should be stopped.'}</span>
+      ${y ? `<span class="hub-time" data-live="you-now" ${ids(y)}>${fmtClock(now() - openYou(y).s)}</span>
+        ${here ? '' : `<button class="runbar-btn" type="button" data-action="send" ${ids(y)}>Prompt sent</button><button class="runbar-btn" type="button" data-action="pause" ${ids(y)}>Pause</button>`}` : ''}
+    </div>`;
+
+  const dues = [];
+  state.tasks.forEach(t => { if (!active(t)) return; const g = openGen(t); if (g && g.awaitingSince != null) dues.push({ t, g }); });
+  const sound = !audioReady() && state.settings.chime && state.tasks.some(t => active(t) && mode(t) === 'gen');
+  $('#checks').innerHTML = (sound ? `<div class="due-box sound-box"><span>Click anywhere on this page once so the chime can play.</span></div>` : '') +
+    dues.map(({ t, g }) => `
+    <div class="due-box" role="alert">
+      <span><b>${esc(t.name)}</b> · turn ${genIndex(t, g)} · ${fmtTime(g.awaitingSince)} check. Still generating? Counting is stopped until you answer.</span>
+      <div class="controls"><button class="btn sm primary" type="button" data-action="still" ${ids(t, g)}>Still generating</button><button class="btn sm" type="button" data-action="done-gen" ${ids(t, g)}>Done generation</button></div>
+    </div>`).join('');
+
+  const th = state.settings.theme || 'system';
+  const opts = [['light', 'Day'], ['dark', 'Night'], ['system', 'Auto: match this device']];
+  $('#foot').innerHTML = `
+    <div class="theme" role="radiogroup" aria-label="Theme">
+      ${opts.map(([k, label]) => `<button class="theme-btn${th === k ? ' on' : ''}" type="button" role="radio" aria-checked="${th === k}" aria-label="${label}" title="${label}" data-action="theme" data-theme-choice="${k}">${THEME_ICONS[k]}</button>`).join('')}
+    </div>
+    <label class="check" for="chime"><input type="checkbox" id="chime"${state.settings.chime ? ' checked' : ''}> Chime at each 15-minute check, at 4:00 and at 4:30</label>`;
+}
+function render() {
+  const r = route();
+  const focused = document.activeElement && document.activeElement.id;
+  renderChrome(r);
+  $('#view').innerHTML = r.view === 'task' ? viewTask(r.t) : r.view === 'past' ? viewPast() : viewHome();
+  document.querySelectorAll('.hm-scroll').forEach(el => { el.scrollLeft = el.scrollWidth; });
+  if (focused === 'prompt-note') { const el = $('#prompt-note'); if (el) { el.focus(); el.selectionStart = el.selectionEnd = el.value.length; } }
+  updateLive();
+}
+
+/* ---------- Live ticking ---------- */
+function updateLive() {
+  const n = now();
+  document.querySelectorAll('[data-live]').forEach(el => {
+    const L = el.dataset.live;
+    if (L === 'grand') { el.textContent = fmtClock(state.tasks.filter(active).reduce((a, t) => a + taskMs(t, n), 0)); return; }
+    if (L === 'hub-today') { el.textContent = fmtClock(hubDayMs(sodOf(n), n)); return; }
+    if (L === 'task-today') { el.textContent = fmtClock(dayMs(state.tasks, sodOf(n), n)); return; }
+    if (L === 'hm-today') {
+      const ms = dayMs(scopeTasks(el.dataset.scope), sodOf(n), n);
+      el.className = `hm-cell l${heatLevel(ms)} today${el.classList.contains('picked') ? ' picked' : ''}`;
+      el.dataset.ms = ms; el.title = `${dayLabel(+el.dataset.day)}: ${fmtHM(ms)}`;
+      return;
+    }
+    const t = getT(el.dataset.tid); if (!t) return;
+    const g = el.dataset.gid ? getG(t, el.dataset.gid) : null;
+    switch (L) {
+      case 'task-clock': el.textContent = fmtClock(taskMs(t, n)); break;
+      case 'task-left': el.textContent = leftText(t, n); break;
+      case 'task-hd': el.textContent = fmtHD(taskMs(t, n)); break;
+      case 'you-total': el.textContent = fmtClock(youMs(t, n)); break;
+      case 'gen-total': el.textContent = fmtClock(gensMs(t, n)); break;
+      case 'you-now': { const y = openYou(t); if (y) el.textContent = fmtClock(n - y.s); break; }
+      case 'gen-clock': if (g) el.textContent = fmtClock(genMs(g, n)); break;
+      case 'next-check': if (g && g.e == null) el.textContent = nextCheckText(g, n); break;
+      case 'next-short': if (g && g.e == null && g.awaitingSince == null) el.textContent = fmtMS(g.nextDue - n); break;
+      case 'check-rail': if (g && g.e == null) el.innerHTML = checkRail(t, g); break;
+      case 'bar': {
+        const b = barParts(t, n), [you, gen] = el.querySelectorAll('.bar-in span');
+        you.style.width = b.you + '%'; gen.style.width = b.gen + '%';
+        el.querySelector('.bar-min').style.left = b.min + '%';
+        break;
+      }
+    }
+  });
+}
+
+/* ---------- Sound, toast, title ---------- */
+let actx = null;
+function audioReady() { return !!actx && actx.state === 'running'; }
+function ensureAudio() {
+  try {
+    if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (C) actx = new C(); }
+    if (actx && actx.state === 'suspended') actx.resume().then(() => renderChrome(route()));
+  } catch (e) {}
+}
+function chime(times = 1) {
+  if (!actx || !state.settings.chime) return;
+  try {
+    const t0 = actx.currentTime;
+    for (let r = 0; r < times; r++) {
+      [[0, 880], [0.2, 1320]].forEach(([d, f]) => {
+        const at = t0 + r * 0.7 + d;
+        const o = actx.createOscillator(), gn = actx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        gn.gain.setValueAtTime(0.0001, at);
+        gn.gain.exponentialRampToValueAtTime(0.2, at + 0.02);
+        gn.gain.exponentialRampToValueAtTime(0.0001, at + 0.4);
+        o.connect(gn); gn.connect(actx.destination);
+        o.start(at); o.stop(at + 0.45);
+      });
+    }
+  } catch (e) {}
+}
+let toastTimer;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 5000);
+}
+const BASE_TITLE = 'Turn Meter 2';
+let topLevel = false;
+try { topLevel = window.top === window.self; } catch (e) {}
+function updateTitle() {
+  if (!topLevel) return;
+  const y = findYou();
+  const t = y ? `${fmtClock(now() - openYou(y).s)} · ${y.name}` : BASE_TITLE;
+  if (document.title !== t) document.title = t;
+}
+
+/* ---------- Checks and milestones ---------- */
+const alerted = new Set();
+function primeAlerts() {
+  alerted.clear();
+  state.tasks.forEach(t => { if (taskMs(t) >= MIN_MS) alerted.add(t.id + ':4h'); if (taskMs(t) >= TARGET_MS) alerted.add(t.id + ':430'); });
+}
+function tick() {
+  const n = now(); let changed = false; const msgs = [];
+  state.tasks.forEach(t => {
+    if (!active(t)) return;
+    const g = openGen(t);
+    if (g && g.awaitingSince == null && n >= g.nextDue) {
+      g.awaitingSince = g.nextDue; changed = true;
+      msgs.push(`${t.name} · turn ${genIndex(t, g)}: still generating?`);
+    }
+  });
+  if (changed) { save(); render(); chime(2); }
+  state.tasks.forEach(t => {
+    if (!active(t)) return;
+    const ms = taskMs(t, n);
+    if (ms >= MIN_MS && !alerted.has(t.id + ':4h')) { alerted.add(t.id + ':4h'); msgs.push(`${t.name} reached 4:00, the minimum.`); chime(); }
+    if (ms >= TARGET_MS && !alerted.has(t.id + ':430')) { alerted.add(t.id + ':430'); msgs.push(`${t.name} reached 4:30. Time to wrap up and submit.`); chime(); }
+  });
+  if (msgs.length) toast(msgs.join(' '));
+  updateLive();
+  updateTitle();
+}
+
+/* ---------- Backup ---------- */
+function setBackupMsg(m) { ui.backupMsg = m; const el = $('#backup-msg'); if (el) el.textContent = m; }
+function copyBackup() {
+  const json = JSON.stringify(state, null, 2);
+  const fallback = () => {
+    ui.backupText = json;
+    const ta = $('#backup-in'); if (ta) { ta.value = json; ta.focus(); ta.select(); }
+    setBackupMsg('Clipboard is blocked here. The backup is selected in the box above; copy it with ⌘C.');
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(json).then(() => setBackupMsg(`Copied ${plural(state.tasks.length, 'task')}.`), fallback);
+    else fallback();
+  } catch (e) { fallback(); }
+}
+function askRestore() {
+  const raw = ($('#backup-in')?.value || '').trim();
+  ui.backupText = raw;
+  if (!raw) { setBackupMsg('Paste the text from Copy backup first.'); return; }
+  try {
+    const d = JSON.parse(raw);
+    if (!valid(d)) throw new Error('shape');
+    ui.restorePending = d; ui.backupMsg = ''; render();
+  } catch (e) { setBackupMsg("That text isn't a Turn Meter 2 backup. Paste the full text from Copy backup."); }
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e => {
+  ensureAudio();
+  const b = e.target.closest('[data-action]'); if (!b) return;
+  const a = b.dataset.action;
+  const t = b.dataset.tid ? getT(b.dataset.tid) : null;
+  const g = t && b.dataset.gid ? getG(t, b.dataset.gid) : null;
+  switch (a) {
+    case 'new-open': ui.newOpen = true; render(); $('#nt-name')?.focus(); break;
+    case 'new-close': ui.newOpen = false; render(); break;
+    case 'work': if (t) startWork(t); break;
+    case 'pause': if (t) pauseWork(t); break;
+    case 'send': if (t) sendPrompt(t); break;
+    case 'still': if (t && g) stillGenerating(t, g); break;
+    case 'done-gen': if (t && g) doneGenerating(t, g); break;
+    case 'finish-task': if (t) finishTask(t); break;
+    case 'unfinish-task': if (t) unfinishTask(t); break;
+    case 'archive': if (t) archive(t); break;
+    case 'unarchive': if (t) unarchive(t); break;
+    case 'edit-task': ui.editTask = true; ui.confirm = null; render(); $('#et-name')?.focus(); break;
+    case 'cancel-edit-task': ui.editTask = false; render(); break;
+    case 'clear-manual': if (t) { t.manual = []; save(); render(); toast('Manual adjustments cleared.'); } break;
+    case 'edit-gen': if (g) { ui.editGen = g.id; ui.confirm = null; render(); $('#eg-note')?.focus(); } break;
+    case 'cancel-edit-gen': ui.editGen = null; render(); break;
+    case 'ask-delete-gen': if (g) { ui.confirm = 'gen:' + g.id; render(); } break;
+    case 'delete-gen': if (t && g) { t.gens.splice(t.gens.indexOf(g), 1); ui.confirm = null; ui.editGen = null; save(); render(); toast('Turn deleted.'); } break;
+    case 'ask-delete-task': if (t) { ui.confirm = 'task:' + t.id; ui.editTask = false; render(); } break;
+    case 'delete-task':
+      if (t) { const hb = hubOn(); state.tasks = state.tasks.filter(x => x !== t); ui.confirm = null; location.hash = ''; commit([`Deleted ${t.name}.`], hb); }
+      break;
+    case 'cancel-confirm': ui.confirm = null; render(); break;
+    case 'theme': state.settings.theme = b.dataset.themeChoice; applyTheme(); save(); renderChrome(route()); break;
+    case 'backup-toggle': ui.backupOpen = !ui.backupOpen; ui.restorePending = null; ui.backupMsg = ''; render(); break;
+    case 'copy-backup': copyBackup(); break;
+    case 'ask-restore': askRestore(); break;
+    case 'cancel-restore': ui.restorePending = null; render(); break;
+    case 'restore':
+      if (ui.restorePending) {
+        state = normalize(ui.restorePending); ui.restorePending = null; ui.backupText = ''; ui.backupMsg = 'Restored.';
+        save(); applyTheme(); primeAlerts(); location.hash = ''; render();
+      }
+      break;
+  }
+});
+
+function showDay(cell, pin) {
+  const box = cell.closest('.hm'); if (!box) return;
+  const read = box.querySelector('.hm-read'), ms = +cell.dataset.ms, names = cell.dataset.names;
+  read.textContent = `${dayLabel(+cell.dataset.day)} · ${fmtHM(ms)}${box.dataset.scope === 'all' && names ? ` · ${names}` : ''}`;
+  read.classList.add('on');
+  if (pin) { box.querySelectorAll('.hm-cell.picked').forEach(c => c.classList.remove('picked')); cell.classList.add('picked'); }
+}
+document.addEventListener('pointerover', e => { const c = e.target.closest?.('.hm-cell[data-day]'); if (c) showDay(c, false); });
+document.addEventListener('pointerout', e => {
+  const c = e.target.closest?.('.hm-cell[data-day]'); if (!c) return;
+  const box = c.closest('.hm'), picked = box && box.querySelector('.hm-cell.picked');
+  if (picked) showDay(picked, false);
+  else if (box) { const r = box.querySelector('.hm-read'); r.textContent = r.dataset.default; r.classList.remove('on'); }
+});
+document.addEventListener('click', e => { const c = e.target.closest?.('.hm-cell[data-day]'); if (c) showDay(c, true); });
+
+document.addEventListener('submit', e => {
+  e.preventDefault(); ensureAudio();
+  const f = e.target;
+  if (f.id === 'nt-form') {
+    const name = $('#nt-name').value.trim();
+    if (!name) { $('#nt-name').focus(); return; }
+    const t = { id: uid(), name, desc: $('#nt-desc').value.trim(), createdAt: now(), you: [], gens: [], manual: [], archived: false, finished: false };
+    state.tasks.push(t);
+    ui.newOpen = false; ui.draftName = ''; ui.draftDesc = '';
+    save(); location.hash = 't-' + t.id;
+  } else if (f.classList.contains('edit-task')) {
+    const t = getT(f.dataset.tid), name = $('#et-name').value.trim();
+    if (!t || !name) return;
+    t.name = name; t.desc = $('#et-desc').value.trim();
+    const h = Math.max(0, parseInt($('#et-h').value, 10) || 0), m = Math.max(0, parseInt($('#et-m').value, 10) || 0);
+    let amount = (h * 60 + m) * MIN, msg = 'Task saved.';
+    if (amount > 0) {
+      const sign = $('#et-sign').value === '-1' ? -1 : 1;
+      const parts = ($('#et-date').value || todayInput()).split('-').map(Number);
+      let at = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1, 12).getTime();
+      if (!isFinite(at) || at > nextDayOf(now())) at = sodOf(now()) + 12 * HOUR;
+      if (sign < 0) amount = Math.min(amount, taskMs(t));
+      if (amount > 0) { t.manual.push({ at, ms: sign * amount, addedAt: now() }); msg = `${sign > 0 ? 'Added' : 'Removed'} ${fmtClock(amount)} ${sign > 0 ? 'to' : 'from'} ${t.name}.`; }
+    }
+    ui.editTask = false; primeAlerts(); save(); render(); toast(msg);
+  } else if (f.classList.contains('edit-turn')) {
+    const t = getT(f.dataset.tid), g = getG(t, f.dataset.gid);
+    if (!g) return;
+    g.note = $('#eg-note').value.trim(); ui.editGen = null; ui.confirm = null; save(); render();
+  }
+});
+
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'nt-name') ui.draftName = el.value;
+  else if (el.id === 'nt-desc') ui.draftDesc = el.value;
+  else if (el.id === 'prompt-note') ui.draftNote = el.value;
+  else if (el.id === 'backup-in') ui.backupText = el.value;
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'chime') { ensureAudio(); state.settings.chime = e.target.checked; save(); renderChrome(route()); }
+});
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (['input', 'textarea', 'select', 'button', 'a'].includes(tag) || e.target.isContentEditable) return;
+  const r = route(); if (r.view !== 'task' || !active(r.t)) return;
+  const m = mode(r.t); if (m === 'gen') return;
+  e.preventDefault(); ensureAudio();
+  m === 'you' ? pauseWork(r.t) : startWork(r.t);
+});
+window.addEventListener('hashchange', () => {
+  ui.confirm = null; ui.editTask = false; ui.editGen = null;
+  render(); window.scrollTo(0, 0);
+});
+window.addEventListener('storage', e => {
+  if (e.key !== KEY || !e.newValue) return;
+  try { const d = JSON.parse(e.newValue); if (valid(d)) { state = normalize(d); render(); } } catch (err) {}
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
+/* ---------- Boot ---------- */
+applyTheme();
+primeAlerts();
+render();
+setInterval(tick, 500);
+window.__tm2 = { get state() { return state; }, tick, render };
+})();
+</script>
+</body>
+</html>
