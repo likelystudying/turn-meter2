@@ -13,7 +13,7 @@ Live: https://likelystudying.github.io/turn-meter2/
   - *Still generating*: counting resumes, and the time since the check counts, since it was still running.
   - *Done generation* after a check is due: the generation ends at the check time.
   - *Done generation* before a check: ends when you click.
-- **Target 4:30 per task**, with a 4:00 minimum mark. Chimes at 4:00 and 4:30.
+- **Target 6:00 per task** (the rule since Dec 2; under 4:00 is rejected and unpaid), with a 4:00 mark. Chimes at 4:00 and 6:00.
 - **Hubstaff strip.** Shows ON while you're working in any task, OFF when every task is generating or paused. *Hubstaff today* is your work time only.
 
 Single static page (`index.html`), no build step. Data is stored in this browser's localStorage; use Backup and restore to move it. Click the page once after loading so the chime can play (Chrome needs one click before it allows sound).

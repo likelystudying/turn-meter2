@@ -277,7 +277,7 @@ textarea.inp{ resize:vertical; min-height:64px; line-height:1.5 }
 .due-box .controls{ margin-top:0 }
 .sound-box{ border-color:var(--amber-line); background:var(--amber-soft) }
 
-/* Progress bar toward 4:30 with a 4:00 mark */
+/* Progress bar toward 6:00 with a 4:00 mark */
 .bar{ position:relative; height:8px; margin-top:4px }
 .bar-in{ display:flex; height:100%; border-radius:999px; overflow:hidden; background:var(--line-2) }
 .bar-you{ background:var(--jade); height:100%; transition:width .5s ease }
@@ -346,7 +346,7 @@ textarea.inp{ resize:vertical; min-height:64px; line-height:1.5 }
 
 /* ---------- Rules ---------- */
 const MIN = 60e3, HOUR = 60 * MIN;
-const TARGET_MS = 4.5 * HOUR;   // aim: finish each task at 4:30
+const TARGET_MS = 6 * HOUR;     // each task needs 6:00 (also the payable maximum)
 const MIN_MS = 4 * HOUR;        // a task under 4:00 is rejected
 const TURNS = 5;                // turns (prompts) per task; soft limit
 const CHECK_MS = 15 * MIN;      // generation check interval, from each generation's start
@@ -467,8 +467,8 @@ const turnLabel = k => `Turn ${k} of ${TURNS}`;
 const turnHtml = k => k > TURNS ? `<span class="flag">${turnLabel(k)}</span>` : turnLabel(k);
 function leftText(t, n) {
   const ms = taskMs(t, n), d = TARGET_MS - ms;
-  if (d > 0) return `${fmtClock(d)} to 4:30${ms < MIN_MS ? ` · ${fmtClock(MIN_MS - ms)} to the 4:00 minimum` : ' · 4:00 minimum reached'}`;
-  return `4:30 reached · ${fmtClock(-d)} over`;
+  if (d > 0) return `${fmtClock(d)} to 6:00${ms < MIN_MS ? ` · ${fmtClock(MIN_MS - ms)} to the 4:00 minimum` : ' · 4:00 minimum reached'}`;
+  return `6:00 reached · ${fmtClock(-d)} over (not payable past 6:00)`;
 }
 
 /* ---------- Day totals ---------- */
@@ -659,7 +659,7 @@ function barParts(t, n) {
 }
 function bar(t) {
   const b = barParts(t, now());
-  return `<div class="bar" data-live="bar" ${ids(t)} role="img" aria-label="${esc(`${fmtClock(taskMs(t))} of 4:30`)}">
+  return `<div class="bar" data-live="bar" ${ids(t)} role="img" aria-label="${esc(`${fmtClock(taskMs(t))} of 6:00`)}">
     <div class="bar-in"><span class="bar-you" style="width:${b.you}%"></span><span class="bar-gen" style="width:${b.gen}%"></span></div>
     <i class="bar-min" style="left:${b.min}%" title="4:00 minimum"></i></div>`;
 }
@@ -704,7 +704,7 @@ function hubStats() {
       <div class="stats">
         <div><div class="eyebrow">Hubstaff today</div><div class="stat-val" data-live="hub-today">${fmtClock(hubDayMs(today, n))}</div><div class="stat-sub">Your work only</div></div>
         <div><div class="eyebrow">Task time today</div><div class="stat-val" data-live="task-today">${fmtClock(dayMs(state.tasks, today, n))}</div><div class="stat-sub">Your work + generation</div></div>
-        <div><div class="eyebrow">Current tasks</div><div class="stat-val" data-live="grand">${fmtClock(cur.reduce((a, t) => a + taskMs(t, n), 0))}</div><div class="stat-sub">${plural(cur.length, 'task')} · target 4:30 each</div></div>
+        <div><div class="eyebrow">Current tasks</div><div class="stat-val" data-live="grand">${fmtClock(cur.reduce((a, t) => a + taskMs(t, n), 0))}</div><div class="stat-sub">${plural(cur.length, 'task')} · target 6:00 each</div></div>
       </div>
     </section>`;
 }
@@ -766,7 +766,7 @@ function taskCard(t) {
       <span><span class="card-name"><span class="dot ${st.dot}"></span>${esc(t.name)}</span><span class="card-meta">${cardMeta(t, n)}</span></span>
       ${t.finished
         ? `<span><span class="card-amt">${fmtHD(taskMs(t))}</span><span class="card-dur">h:mm (hours)</span></span>`
-        : `<span><span class="card-amt" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</span><span class="card-dur">of 04:30:00</span></span>`}
+        : `<span><span class="card-amt" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</span><span class="card-dur">of 06:00:00</span></span>`}
       ${bar(t)}
     </a></li>`;
 }
@@ -791,9 +791,9 @@ function viewTask(t) {
   return `
     ${face(t)}
     <section class="sec">
-      <div class="sec-head"><span class="eyebrow">Task total</span><span class="eyebrow">Target 4:30 · minimum 4:00</span></div>
+      <div class="sec-head"><span class="eyebrow">Task total</span><span class="eyebrow">Target 6:00 · paid minimum 4:00</span></div>
       <div class="panel">
-        <div class="util"><span class="util-val" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</span><span class="util-of">of 04:30:00 · <span class="num" data-live="task-hd" ${ids(t)}>${fmtHD(taskMs(t, n))}</span> for Labelbox</span></div>
+        <div class="util"><span class="util-val" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</span><span class="util-of">of 06:00:00 · <span class="num" data-live="task-hd" ${ids(t)}>${fmtHD(taskMs(t, n))}</span> for Labelbox</span></div>
         ${bar(t)}
         <div class="legend" style="margin-top:12px">
           <span class="key"><i class="k-you"></i>Your work <span class="num" data-live="you-total" ${ids(t)}>${fmtClock(y)}</span></span>
@@ -881,7 +881,7 @@ function face(t) {
         <button class="btn" type="button" data-action="done-gen" data-label="pref" ${ids(t, g)}>Done → Awaiting preference</button>
         ${finishBtn}
       </div>
-      <p class="hint" style="margin-top:10px">Task time <span class="num" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</span> of 04:30:00. Work on another task while this one generates.</p>
+      <p class="hint" style="margin-top:10px">Task time <span class="num" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</span> of 06:00:00. Work on another task while this one generates.</p>
     </section>`;
   }
   const k = t.gens.length;
@@ -1001,7 +1001,7 @@ function renderChrome(r) {
   $('#topbar').innerHTML = r.view === 'task' && r.t.archived
     ? `<a class="mark" href="#">Turn Meter 2</a><a class="linkbtn" href="#past">← Past tasks</a>`
     : r.view === 'home'
-      ? `<a class="mark" href="#">Turn Meter 2</a><span class="top-note">4:30 per task · ${TURNS} turns · checks every 15 min</span>`
+      ? `<a class="mark" href="#">Turn Meter 2</a><span class="top-note">6:00 per task · ${TURNS} turns · checks every 15 min</span>`
       : `<a class="mark" href="#">Turn Meter 2</a><a class="linkbtn" href="#">← All tasks</a>`;
 
   const y = findYou();
@@ -1033,7 +1033,7 @@ function renderChrome(r) {
     <div class="theme" role="radiogroup" aria-label="Theme">
       ${opts.map(([k, label]) => `<button class="theme-btn${th === k ? ' on' : ''}" type="button" role="radio" aria-checked="${th === k}" aria-label="${label}" title="${label}" data-action="theme" data-theme-choice="${k}">${THEME_ICONS[k]}</button>`).join('')}
     </div>
-    <label class="check" for="chime"><input type="checkbox" id="chime"${state.settings.chime ? ' checked' : ''}> Chime at each 15-minute check, at 4:00 and at 4:30</label>`;
+    <label class="check" for="chime"><input type="checkbox" id="chime"${state.settings.chime ? ' checked' : ''}> Chime at each 15-minute check, at 4:00 and at 6:00</label>`;
 }
 function render() {
   const r = route();
@@ -1148,7 +1148,7 @@ function tick() {
     if (!active(t)) return;
     const ms = taskMs(t, n);
     if (ms >= MIN_MS && !alerted.has(t.id + ':4h')) { alerted.add(t.id + ':4h'); msgs.push(`${t.name} reached 4:00, the minimum.`); chime(); }
-    if (ms >= TARGET_MS && !alerted.has(t.id + ':430')) { alerted.add(t.id + ':430'); msgs.push(`${t.name} reached 4:30. Time to wrap up and submit.`); chime(); }
+    if (ms >= TARGET_MS && !alerted.has(t.id + ':430')) { alerted.add(t.id + ':430'); msgs.push(`${t.name} reached 6:00. Wrap up and submit; time past 6:00 isn't paid.`); chime(); }
   });
   if (msgs.length) toast(msgs.join(' '));
   updateLive();
