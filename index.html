@@ -376,7 +376,9 @@ function normalize(d) {
     t.archived = !!t.archived;
     t.finished = !!t.finished;
     t.manual = Array.isArray(t.manual) ? t.manual.filter(m => m && typeof m.at === 'number' && typeof m.ms === 'number') : [];
-    t.you.forEach(g => { if (typeof g.e !== 'number') g.e = null; });
+    t.you.forEach(g => { if (typeof g.e !== 'number') g.e = null; if (typeof g.turn !== 'number') g.turn = 1; });
+    t.gens.forEach(g => { if (typeof g.turn !== 'number' || g.turn < 1) g.turn = 1; });
+    if (typeof t.turn !== 'number' || t.turn < 1) t.turn = 1;
     t.gens.forEach(g => {
       if (typeof g.id !== 'string' || !/^[a-z0-9-]+$/i.test(g.id)) g.id = uid();
       if (typeof g.e !== 'number') g.e = null;
@@ -594,7 +596,7 @@ function toggleTurn(t) {
   if (g) { stopGen(g, n); msgs.push(`Generating stopped after ${fmtClock(genMs(g))}.`); }
   const other = closeYouElsewhere(t);
   if (other) msgs.push(`Stopped the turn in ${other.name}.`);
-  t.you.push({ s: n, e: null });
+  t.you.push({ s: n, e: null, turn: t.turn });
   commit([`${t.name}: turn started.`, ...msgs], hb);
 }
 function toggleGen(t) {
@@ -603,7 +605,7 @@ function toggleGen(t) {
   const g = openGen(t);
   if (g) { stopGen(g, n); commit([`${t.name}: generating stopped after ${fmtClock(genMs(g))}.`], hb); return; }
   const y = openYou(t); if (y) y.e = n;
-  const ng = { id: uid(), s: n, e: null, note: '', checks: [], awaitingSince: null, nextDue: n + CHECK_MS };
+  const ng = { id: uid(), s: n, e: null, turn: t.turn, note: '', checks: [], awaitingSince: null, nextDue: n + CHECK_MS };
   t.gens.push(ng);
   commit([`${t.name}: generating. First check at ${fmtTime(ng.nextDue)}.`], hb);
 }
@@ -614,6 +616,14 @@ function stillGenerating(t, g) {
   g.awaitingSince = null;
   g.nextDue = g.s + CHECK_MS * (Math.floor((n - g.s) / CHECK_MS) + 1);
   commit([`${t.name}: still generating. Next check at ${fmtTime(g.nextDue)}.`], hb);
+}
+/* Next turn only moves the turn number; both timers keep doing what they were doing. Time is filed under the turn it started in. */
+function nextTurn(t) {
+  if (!active(t)) return;
+  t.turn += 1;
+  const y = openYou(t), n = now();
+  if (y) { y.e = n; t.you.push({ s: n, e: null, turn: t.turn }); }
+  commit([`${t.name}: now on turn ${t.turn}.`], hubOn());
 }
 function doneGenerating(t, g) {
   if (!g || g.e != null) return;
@@ -745,13 +755,13 @@ function cardMeta(t, n) {
   if (t.finished) return `Finished ${fmtDate(t.finishedAt || t.createdAt)} · ${gc}${t.archived ? ' · past' : ''}`;
   if (t.archived) return `Moved to past ${fmtDate(t.archivedAt || t.createdAt)} · ${gc}`;
   const m = mode(t);
-  if (m === 'you') return `Turn on · ${gc}`;
+  if (m === 'you') return `Turn ${t.turn} on · ${gc}`;
   if (m === 'gen') {
     const g = openGen(t);
     return g.awaitingSince != null ? `<span class="flag">Check due · still generating?</span>`
-      : `Generating · check in <span class="num" data-live="next-short" ${ids(t, g)}>${fmtMS(g.nextDue - n)}</span>`;
+      : `Turn ${t.turn} · generating · check in <span class="num" data-live="next-short" ${ids(t, g)}>${fmtMS(g.nextDue - n)}</span>`;
   }
-  return t.gens.length ? `Done generating · ${gc}` : (t.you.length ? 'Paused' : 'Not started');
+  return t.gens.length ? `Turn ${t.turn} · done generating · ${gc}` : (t.you.length ? 'Paused' : 'Not started');
 }
 function taskCard(t) {
   const n = now(), st = stateOf(t);
@@ -798,8 +808,8 @@ function viewTask(t) {
       </div>
     </section>
     <section class="sec">
-      <div class="sec-head"><span class="eyebrow">Generations</span><span class="eyebrow">${t.gens.length}</span></div>
-      <div class="panel">${t.gens.length ? t.gens.map((g, i) => genRow(t, g, i)).join('') : '<p class="empty">No generations yet.</p>'}</div>
+      <div class="sec-head"><span class="eyebrow">Turns</span><span class="eyebrow">${plural(t.turn, 'turn')} · ${plural(t.gens.length, 'generation')}</span></div>
+      <div class="panel">${turnRows(t)}</div>
     </section>
     <section class="sec">
       ${ui.editTask ? editTaskForm(t)
@@ -845,7 +855,7 @@ function face(t) {
     : 'Nothing is counting for this task.';
   return `
     <section class="face">${top}
-      <div class="eyebrow">Task time</div>
+      <div class="eyebrow">Turn ${t.turn} · task time</div>
       <div class="clock${taskMs(t, n) ? '' : ' idle'}" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</div>
       <div class="clock-note${due ? ' over' : ''}">${note}</div>
       ${g ? `<div class="rail" data-live="check-rail" ${ids(t, g)} aria-hidden="true">${checkRail(t, g)}</div>
@@ -853,6 +863,7 @@ function face(t) {
       <div class="controls">
         <button class="btn ${m === 'you' ? 'primary' : ''}" type="button" data-action="toggle-turn" ${ids(t)}>${m === 'you' ? '■ Stop turn' : '▶ Turn'}</button>
         <button class="btn ${m === 'gen' ? 'gen' : ''}" type="button" data-action="toggle-gen" ${ids(t)}>${m === 'gen' ? '■ Stop generating' : '▶ Generating'}</button>
+        <button class="btn" type="button" data-action="next-turn" ${ids(t)}>Next turn → ${t.turn + 1}</button>
         ${due ? `<button class="btn primary" type="button" data-action="still" ${ids(t, g)}>Still generating</button>` : ''}
       </div>
       <div class="legend" style="margin-top:12px">
@@ -864,6 +875,24 @@ function face(t) {
     </section>`;
 }
 
+function turnRows(t) {
+  const n = now();
+  let h = '';
+  for (let k = 1; k <= t.turn; k++) {
+    const ys = t.you.filter(g => g.turn === k), gs = t.gens.filter(g => g.turn === k);
+    const yMs = ys.reduce((a, g) => a + Math.max(0, (g.e ?? n) - g.s), 0), gMs = gs.reduce((a, g) => a + genMs(g, n), 0);
+    const cur = k === t.turn && active(t);
+    h += `
+    <div class="row">
+      <div>
+        <div class="row-title">Turn ${k}${cur ? '<span class="tag">Current</span>' : ''}</div>
+        <div class="row-meta"><span class="key"><i class="k-you"></i>Turn ${fmtClock(yMs)}</span> · <span class="key"><i class="k-gen"></i>Generating ${fmtClock(gMs)}</span>${gs.length ? ` · ${plural(gs.length, 'generation')}` : ''}${ys.length ? ` · started ${fmtDay(ys[0].s)}, ${fmtTime(ys[0].s)}` : ''}</div>
+      </div>
+      <div class="row-amt">${fmtClock(yMs + gMs)}</div>
+    </div>`;
+  }
+  return h;
+}
 function genRow(t, g, i) {
   const n = now(), open = g.e == null, due = open && g.awaitingSince != null;
   const tag = open ? `<span class="tag ${due ? 'due' : 'gen'}">${due ? 'Check due' : 'Generating'}</span>` : '';
@@ -903,6 +932,7 @@ function editTaskForm(t) {
     <form class="panel edit-task" ${ids(t)} autocomplete="off">
       <div class="field first"><label for="et-name">Name</label><input class="inp" type="text" id="et-name" maxlength="80" required value="${esc(t.name)}"></div>
       <div class="field"><label for="et-desc">Description</label><textarea class="inp" id="et-desc" rows="2" maxlength="800">${esc(t.desc)}</textarea></div>
+      <div class="field"><label for="et-turn">Current turn number</label><div class="adj"><input class="inp num" type="number" id="et-turn" min="1" max="50" step="1" value="${t.turn}" aria-label="Current turn number"><span>Use this to undo an extra Next turn.</span></div></div>
       <div class="field">
         <label for="et-h">Adjust time manually</label>
         <div class="adj">
@@ -952,7 +982,7 @@ function renderSide(r) {
       <li><a class="si${t.id === cur ? ' on' : ''}" href="#t-${t.id}" title="${esc(t.name)}">
         <span class="si-ic">${icon}</span>
         <span class="si-name">${esc(t.name)}</span>
-        <span class="si-meta">${t.gens.length} gen · ${fmtStamp(lastActivity(t))} · <span class="num" data-live="side-time" ${ids(t)}>${hoursOf(taskMs(t, n)).hm}</span></span>
+        <span class="si-meta">Turn ${t.turn} · ${fmtStamp(lastActivity(t))} · <span class="num" data-live="side-time" ${ids(t)}>${hoursOf(taskMs(t, n)).hm}</span></span>
       </a></li>`).join('')}</ul>`).join('');
   $('#side').innerHTML = `
     <div class="side-top"><a class="mark" href="#">Turn Meter 2</a><button class="linkbtn" type="button" data-action="new-open">+ New task</button></div>
@@ -975,7 +1005,7 @@ function renderChrome(r) {
     <div class="hub${y ? ' on' : ''}" role="status">
       <span class="hub-pill">Hubstaff ${y ? 'on' : 'off'}</span>
       <span class="hub-what">${y
-        ? `Turn on in <a href="#t-${y.id}">${esc(y.name)}</a>${genCount ? ` · ${genCount} generating` : ''}`
+        ? `Turn ${y.turn} on in <a href="#t-${y.id}">${esc(y.name)}</a>${genCount ? ` · ${genCount} generating` : ''}`
         : genCount ? `${plural(genCount, 'task')} generating, none needs you. Stop the Hubstaff timer.` : 'No task needs you. Hubstaff timer should be stopped.'}</span>
       ${y ? `<span class="hub-time" data-live="you-now" ${ids(y)}>${fmtClock(now() - openYou(y).s)}</span>
         ${here ? '' : `<button class="runbar-btn" type="button" data-action="toggle-gen" ${ids(y)}>▶ Generating</button><button class="runbar-btn" type="button" data-action="toggle-turn" ${ids(y)}>■ Stop turn</button>`}` : ''}
@@ -1155,6 +1185,7 @@ document.addEventListener('click', e => {
     case 'new-close': ui.newOpen = false; render(); break;
     case 'toggle-turn': if (t) toggleTurn(t); break;
     case 'toggle-gen': if (t) toggleGen(t); break;
+    case 'next-turn': if (t) nextTurn(t); break;
     case 'still': if (t && g) stillGenerating(t, g); break;
     case 'done-gen': if (t && g) doneGenerating(t, g); break;
     case 'finish-task': if (t) finishTask(t); break;
@@ -1209,7 +1240,7 @@ document.addEventListener('submit', e => {
   if (f.id === 'nt-form') {
     const name = $('#nt-name').value.trim();
     if (!name) { $('#nt-name').focus(); return; }
-    const t = { id: uid(), name, desc: $('#nt-desc').value.trim(), createdAt: now(), you: [], gens: [], manual: [], archived: false, finished: false };
+    const t = { id: uid(), name, desc: $('#nt-desc').value.trim(), createdAt: now(), you: [], gens: [], manual: [], turn: 1, archived: false, finished: false };
     state.tasks.push(t);
     ui.newOpen = false; ui.draftName = ''; ui.draftDesc = '';
     save(); location.hash = 't-' + t.id;
@@ -1217,6 +1248,12 @@ document.addEventListener('submit', e => {
     const t = getT(f.dataset.tid), name = $('#et-name').value.trim();
     if (!t || !name) return;
     t.name = name; t.desc = $('#et-desc').value.trim();
+    const tn = parseInt($('#et-turn').value, 10);
+    if (tn >= 1 && tn <= 50 && tn !== t.turn) {
+      t.turn = tn;
+      t.you.forEach(g => { if (g.turn > tn) g.turn = tn; });
+      t.gens.forEach(g => { if (g.turn > tn) g.turn = tn; });
+    }
     const h = Math.max(0, parseInt($('#et-h').value, 10) || 0), m = Math.max(0, parseInt($('#et-m').value, 10) || 0);
     let amount = (h * 60 + m) * MIN, msg = 'Task saved.';
     if (amount > 0) {
