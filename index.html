@@ -295,15 +295,49 @@ textarea.inp{ resize:vertical; min-height:64px; line-height:1.5 }
 .stats{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:14px }
 .stat-val{ font-family:var(--mono); font-size:20px; font-variant-numeric:tabular-nums; margin-top:4px }
 .stat-sub{ font-size:12px; color:var(--muted); margin-top:2px }
+
+/* ---------- Sidebar: tasks grouped by status, like the eval tool ---------- */
+:root{ --side:#F8F7F3; --side-on:#ECEBE4; --pref:#E8A838; --fix:#6DB88A }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --side:#121513; --side-on:#232823 } }
+:root[data-theme="dark"]{ --side:#121513; --side-on:#232823 }
+.layout{ display:grid; grid-template-columns:300px minmax(0,1fr); min-height:100vh }
+.side{ position:sticky; top:0; height:100vh; overflow-y:auto; background:var(--side); border-right:1px solid var(--line); padding:20px 12px 40px }
+.side-top{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:0 10px 6px }
+.side-top .mark{ font-size:16px }
+.sg-head{ font-weight:600; font-size:13px; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin:22px 10px 6px }
+.sg-list{ list-style:none; margin:0; padding:0 }
+.si{ display:grid; grid-template-columns:24px minmax(0,1fr); gap:2px 12px; align-items:center; padding:10px; border-radius:12px; color:inherit; text-decoration:none }
+.si:hover{ background:var(--raise) }
+.si.on{ background:var(--side-on) }
+.si-name{ font-size:15.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.si-meta{ grid-column:2; font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.si-ic{ width:22px; height:22px; display:grid; place-items:center }
+.ic-dot{ width:18px; height:18px; border-radius:50% }
+.ic-pref{ background:var(--pref) }
+.ic-due{ background:var(--flag); animation:breathe 1.2s ease-in-out infinite }
+.ic-you{ background:var(--jade); width:14px; height:14px; animation:breathe 2s ease-in-out infinite }
+.ic-idle{ width:16px; height:16px; border:2px solid var(--faint); background:none }
+.ic-spin{ width:16px; height:16px; border-radius:50%; border:2px solid var(--line-hi); border-top-color:var(--ink-2); animation:spin 1s linear infinite }
+.ic-fix{ color:var(--fix) }
+.ic-done{ color:var(--muted) }
+.side-empty{ padding:14px 10px; font-size:13px; color:var(--muted) }
+@keyframes spin{ to{ transform:rotate(360deg) } }
+@media (max-width:1000px){
+  .layout{ display:block }
+  .side{ position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); padding-bottom:12px }
+}
 </style>
 </head>
 <body>
+<div class="layout">
+<aside class="side" id="side" aria-label="Tasks by status"></aside>
 <div class="wrap">
   <header class="topbar" id="topbar"></header>
   <div id="hub"></div>
   <div id="checks"></div>
   <main id="view"></main>
   <footer class="foot" id="foot"></footer>
+</div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script>
@@ -582,14 +616,16 @@ function stillGenerating(t, g) {
   g.nextDue = g.s + CHECK_MS * (Math.floor((n - g.s) / CHECK_MS) + 1);
   commit([`${t.name}: still generating. Next check at ${fmtTime(g.nextDue)}.`], hb);
 }
-function doneGenerating(t, g) {
+function doneGenerating(t, g, label) {
+  label = label === 'pref' ? 'pref' : 'fix';
   if (!g || g.e != null) return;
   const n = now(), hb = hubOn();
   if (g.awaitingSince != null) {
     g.checks.push({ due: g.awaitingSince, at: n, ans: 'done' });
     g.e = g.awaitingSince; g.awaitingSince = null;
   } else g.e = n;
-  commit([`${t.name}: turn ${genIndex(t, g)} generated for ${fmtClock(genMs(g))}. Start working on it when you're ready.`], hb);
+  g.label = label;
+  commit([`${t.name}: turn ${genIndex(t, g)} generated for ${fmtClock(genMs(g))} · ${label === 'pref' ? 'Awaiting preference' : 'Fix ready'}.`], hb);
 }
 function stopAll(t) {
   const n = now(), y = openYou(t); if (y) y.e = n;
@@ -654,7 +690,9 @@ function stateOf(t) {
   const m = mode(t);
   if (m === 'you') return { label: 'You', cls: 'on', dot: '' };
   if (m === 'gen') return openGen(t).awaitingSince != null ? { label: 'Check due', cls: 'due', dot: 'due' } : { label: 'Generating', cls: 'gen', dot: 'gen' };
-  return { label: t.gens.length || t.you.length ? 'Paused' : 'Ready', cls: 'paused', dot: 'paused' };
+  const last = t.gens[t.gens.length - 1];
+  if (last) return last.label === 'pref' ? { label: 'Awaiting preference', cls: 'paused', dot: 'paused' } : { label: 'Fix ready', cls: 'on', dot: '' };
+  return { label: t.you.length ? 'Paused' : 'Ready', cls: 'paused', dot: 'paused' };
 }
 
 /* ---------- Home ---------- */
@@ -719,7 +757,7 @@ function cardMeta(t, n) {
     return g.awaitingSince != null ? `<span class="flag">Check due · still generating?</span> · ${turnHtml(k)}`
       : `Generating · ${turnHtml(k)} · check in <span class="num" data-live="next-short" ${ids(t, g)}>${fmtMS(g.nextDue - n)}</span>`;
   }
-  return t.gens.length ? `Paused · ${t.gens.length} of ${TURNS} turns sent` : (t.you.length ? 'Paused · prompting turn 1' : 'Not started');
+  return t.gens.length ? `${t.gens[t.gens.length - 1].label === 'pref' ? 'Awaiting preference' : 'Fix ready'} · ${t.gens.length} of ${TURNS} turns sent` : (t.you.length ? 'Paused · prompting turn 1' : 'Not started');
 }
 function taskCard(t) {
   const n = now(), st = stateOf(t);
@@ -839,7 +877,8 @@ function face(t) {
       ${g.note ? `<p class="plate-sub" style="margin-top:14px">${esc(g.note)}</p>` : ''}
       <div class="controls">
         ${due ? `<button class="btn primary" type="button" data-action="still" ${ids(t, g)}>Still generating</button>` : ''}
-        <button class="btn ${due ? '' : 'gen'}" type="button" data-action="done-gen" ${ids(t, g)}>Done generation</button>
+        <button class="btn" type="button" data-action="done-gen" data-label="fix" ${ids(t, g)}>Done → Fix ready</button>
+        <button class="btn" type="button" data-action="done-gen" data-label="pref" ${ids(t, g)}>Done → Awaiting preference</button>
         ${finishBtn}
       </div>
       <p class="hint" style="margin-top:10px">Task time <span class="num" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</span> of 04:30:00. Work on another task while this one generates.</p>
@@ -850,7 +889,7 @@ function face(t) {
     <section class="face">${top}
       <div class="eyebrow">${k ? `${k} of ${TURNS} turns sent` : 'No turns yet'} · task time</div>
       <div class="clock${taskMs(t, n) ? '' : ' idle'}" data-live="task-clock" ${ids(t)}>${fmtClock(taskMs(t, n))}</div>
-      <div class="clock-note">Nothing is counting for this task.</div>
+      <div class="clock-note">${t.gens.length ? 'Generation done. Nothing is counting until you start working.' : 'Nothing is counting for this task.'}</div>
       <div class="controls">
         <button class="btn primary" type="button" data-action="work" ${ids(t)}>${k ? 'Start working (review / prompt)' : 'Start working on turn 1'}</button>
         ${finishBtn}
@@ -914,8 +953,51 @@ function editTaskForm(t) {
     </form>`;
 }
 
+/* ---------- Sidebar ---------- */
+const SPARKLE = '<svg class="ic-fix" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M13 3l1.6 4.9L19.5 9.5l-4.9 1.6L13 16l-1.6-4.9L6.5 9.5l4.9-1.6z"/><path d="M5.5 14.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/><circle cx="18.5" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>';
+const CHECK = '<svg class="ic-done" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
+const GROUPS = [
+  ['due', 'Check due', '<span class="ic-dot ic-due"></span>'],
+  ['you', 'Working', '<span class="ic-dot ic-you"></span>'],
+  ['fix', 'Fix ready', SPARKLE],
+  ['gen', 'Running', '<span class="ic-spin"></span>'],
+  ['pref', 'Awaiting preference', '<span class="ic-dot ic-pref"></span>'],
+  ['paused', 'Paused', '<span class="ic-dot ic-idle"></span>'],
+  ['new', 'Not started', '<span class="ic-dot ic-idle"></span>'],
+  ['done', 'Finished', CHECK]
+];
+function groupOf(t) {
+  if (t.finished) return 'done';
+  const m = mode(t);
+  if (m === 'you') return 'you';
+  if (m === 'gen') return openGen(t).awaitingSince != null ? 'due' : 'gen';
+  const last = t.gens[t.gens.length - 1];
+  if (last) return last.label === 'pref' ? 'pref' : 'fix';
+  return t.you.length || t.manual.length ? 'paused' : 'new';
+}
+const fmtStamp = ts => `${new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${fmtTime(ts)}`;
+const natural = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+function renderSide(r) {
+  const cur = r.view === 'task' ? r.t.id : null;
+  const by = {};
+  state.tasks.filter(t => !t.archived).forEach(t => { (by[groupOf(t)] = by[groupOf(t)] || []).push(t); });
+  const n = now();
+  const html = GROUPS.filter(([k]) => by[k]).map(([k, label, icon]) => `
+    <div class="sg-head">${label} (${by[k].length})</div>
+    <ul class="sg-list">${by[k].sort(natural).map(t => `
+      <li><a class="si${t.id === cur ? ' on' : ''}" href="#t-${t.id}" title="${esc(t.name)}">
+        <span class="si-ic">${icon}</span>
+        <span class="si-name">${esc(t.name)}</span>
+        <span class="si-meta">${plural(t.gens.length, 'turn')} · ${fmtStamp(lastActivity(t))} · <span class="num" data-live="side-time" ${ids(t)}>${hoursOf(taskMs(t, n)).hm}</span></span>
+      </a></li>`).join('')}</ul>`).join('');
+  $('#side').innerHTML = `
+    <div class="side-top"><a class="mark" href="#">Turn Meter 2</a><button class="linkbtn" type="button" data-action="new-open">+ New task</button></div>
+    ${html || '<p class="side-empty">No tasks yet.</p>'}`;
+}
+
 /* ---------- Render ---------- */
 function renderChrome(r) {
+  renderSide(r);
   $('#topbar').innerHTML = r.view === 'task' && r.t.archived
     ? `<a class="mark" href="#">Turn Meter 2</a><a class="linkbtn" href="#past">← Past tasks</a>`
     : r.view === 'home'
@@ -942,7 +1024,7 @@ function renderChrome(r) {
     dues.map(({ t, g }) => `
     <div class="due-box" role="alert">
       <span><b>${esc(t.name)}</b> · turn ${genIndex(t, g)} · ${fmtTime(g.awaitingSince)} check. Still generating? Counting is stopped until you answer.</span>
-      <div class="controls"><button class="btn sm primary" type="button" data-action="still" ${ids(t, g)}>Still generating</button><button class="btn sm" type="button" data-action="done-gen" ${ids(t, g)}>Done generation</button></div>
+      <div class="controls"><button class="btn sm primary" type="button" data-action="still" ${ids(t, g)}>Still generating</button><button class="btn sm" type="button" data-action="done-gen" data-label="fix" ${ids(t, g)}>Fix ready</button><button class="btn sm" type="button" data-action="done-gen" data-label="pref" ${ids(t, g)}>Awaiting preference</button></div>
     </div>`).join('');
 
   const th = state.settings.theme || 'system';
@@ -982,6 +1064,7 @@ function updateLive() {
     switch (L) {
       case 'task-clock': el.textContent = fmtClock(taskMs(t, n)); break;
       case 'task-left': el.textContent = leftText(t, n); break;
+      case 'side-time': el.textContent = hoursOf(taskMs(t, n)).hm; break;
       case 'task-hd': el.textContent = fmtHD(taskMs(t, n)); break;
       case 'you-total': el.textContent = fmtClock(youMs(t, n)); break;
       case 'gen-total': el.textContent = fmtClock(gensMs(t, n)); break;
@@ -1105,13 +1188,13 @@ document.addEventListener('click', e => {
   const t = b.dataset.tid ? getT(b.dataset.tid) : null;
   const g = t && b.dataset.gid ? getG(t, b.dataset.gid) : null;
   switch (a) {
-    case 'new-open': ui.newOpen = true; render(); $('#nt-name')?.focus(); break;
+    case 'new-open': ui.newOpen = true; if (location.hash) location.hash = ''; else render(); setTimeout(() => $('#nt-name')?.focus(), 0); break;
     case 'new-close': ui.newOpen = false; render(); break;
     case 'work': if (t) startWork(t); break;
     case 'pause': if (t) pauseWork(t); break;
     case 'send': if (t) sendPrompt(t); break;
     case 'still': if (t && g) stillGenerating(t, g); break;
-    case 'done-gen': if (t && g) doneGenerating(t, g); break;
+    case 'done-gen': if (t && g) doneGenerating(t, g, b.dataset.label); break;
     case 'finish-task': if (t) finishTask(t); break;
     case 'unfinish-task': if (t) unfinishTask(t); break;
     case 'archive': if (t) archive(t); break;
