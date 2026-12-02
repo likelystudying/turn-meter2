@@ -320,6 +320,10 @@ textarea.inp{ resize:vertical; min-height:64px; line-height:1.5 }
 .ic-spin{ width:16px; height:16px; border-radius:50%; border:2px solid var(--line-hi); border-top-color:var(--ink-2); animation:spin 1s linear infinite }
 .ic-fix{ color:var(--fix) }
 .ic-done{ color:var(--muted) }
+.si-row{ display:flex; align-items:center; gap:6px }
+.si-row .si{ flex:1 1 auto; min-width:0 }
+.si-stop{ flex:none; font-family:inherit; font-weight:600; font-size:12px; padding:5px 8px; border:1px solid var(--gen); border-radius:8px; background:var(--card); color:var(--gen); cursor:pointer; white-space:nowrap }
+.si-stop:hover{ background:var(--gen); color:#fff }
 .side-empty{ padding:14px 10px; font-size:13px; color:var(--muted) }
 @keyframes spin{ to{ transform:rotate(360deg) } }
 @media (max-width:1000px){
@@ -979,11 +983,11 @@ function renderSide(r) {
   const html = GROUPS.filter(([k]) => by[k]).map(([k, label, icon]) => `
     <div class="sg-head">${label} (${by[k].length})</div>
     <ul class="sg-list">${by[k].sort(natural).map(t => `
-      <li><a class="si${t.id === cur ? ' on' : ''}" href="#t-${t.id}" title="${esc(t.name)}">
+      <li class="si-row"><a class="si${t.id === cur ? ' on' : ''}" href="#t-${t.id}" title="${esc(t.name)}">
         <span class="si-ic">${icon}</span>
         <span class="si-name">${esc(t.name)}</span>
         <span class="si-meta">Turn ${t.turn} · ${fmtStamp(lastActivity(t))} · <span class="num" data-live="side-time" ${ids(t)}>${hoursOf(taskMs(t, n)).hm}</span></span>
-      </a></li>`).join('')}</ul>`).join('');
+      </a>${k === 'gen' || k === 'due' ? `<button class="si-stop" type="button" data-action="toggle-gen" ${ids(t)} title="Stop generating" aria-label="Stop generating">■ Stop</button>` : ''}</li>`).join('')}</ul>`).join('');
   $('#side').innerHTML = `
     <div class="side-top"><a class="mark" href="#">Turn Meter 2</a><button class="linkbtn" type="button" data-action="new-open">+ New task</button></div>
     ${html || '<p class="side-empty">No tasks yet.</p>'}`;
