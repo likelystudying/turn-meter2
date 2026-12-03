@@ -300,7 +300,9 @@ textarea.inp{ resize:vertical; min-height:64px; line-height:1.5 }
 :root{ --side:#F8F7F3; --side-on:#ECEBE4; --pref:#E8A838; --fix:#6DB88A }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --side:#121513; --side-on:#232823 } }
 :root[data-theme="dark"]{ --side:#121513; --side-on:#232823 }
-.layout{ display:grid; grid-template-columns:300px minmax(0,1fr); min-height:100vh }
+.layout{ display:grid; grid-template-columns:clamp(180px, 24vw, 280px) minmax(0,1fr); min-height:100vh }
+.layout > .wrap{ min-width:0; width:100%; box-sizing:border-box }
+.side-top .mark{ white-space:nowrap }
 .side{ position:sticky; top:0; height:100vh; overflow-y:auto; background:var(--side); border-right:1px solid var(--line); padding:20px 12px 40px }
 .side-top{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:0 10px 6px }
 .side-top .mark{ font-size:16px }
@@ -326,7 +328,27 @@ textarea.inp{ resize:vertical; min-height:64px; line-height:1.5 }
 .si-stop:hover{ background:var(--gen); color:#fff }
 .side-empty{ padding:14px 10px; font-size:13px; color:var(--muted) }
 @keyframes spin{ to{ transform:rotate(360deg) } }
-@media (max-width:1000px){
+/* Narrow windows: keep the sidebar beside the page, just tighter */
+@media (max-width:900px){
+  .side{ padding:14px 6px 30px }
+  .side-top{ padding:0 6px 4px }
+  .sg-head{ font-size:11.5px; margin:16px 6px 4px }
+  .si{ grid-template-columns:18px minmax(0,1fr); gap:1px 8px; padding:7px 6px }
+  .si-name{ font-size:14px }
+  .si-meta{ font-size:12px }
+  .si-ic{ width:18px; height:18px }
+  .ic-dot{ width:14px; height:14px } .ic-you{ width:11px; height:11px } .ic-idle, .ic-spin{ width:13px; height:13px }
+  .si-stop{ padding:4px 6px; font-size:11px }
+  .wrap{ padding-left:12px; padding-right:12px; padding-block:16px 60px }
+  .face{ padding:18px 16px 16px }
+  .panel{ padding:14px }
+  .clock{ font-size:clamp(36px, 7vw, 56px) }
+  .btn{ padding:10px 12px; font-size:13px; min-width:0 }
+  .controls{ gap:7px; margin-top:16px }
+  .hub{ padding:8px 10px; gap:8px }
+}
+/* Very narrow (phone): sidebar goes above the page */
+@media (max-width:560px){
   .layout{ display:block }
   .side{ position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); padding-bottom:12px }
 }
@@ -971,7 +993,6 @@ const GROUPS = [
   ['you', 'Turn', '<span class="ic-dot ic-you"></span>'],
   ['paused', 'Paused', '<span class="ic-dot ic-idle"></span>'],
   ['new', 'Not started', '<span class="ic-dot ic-idle"></span>'],
-  ['done', 'Finished', CHECK]
 ];
 function groupOf(t) {
   if (t.finished) return 'done';
@@ -986,7 +1007,7 @@ const natural = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: tru
 function renderSide(r) {
   const cur = r.view === 'task' ? r.t.id : null;
   const by = {};
-  state.tasks.filter(t => !t.archived).forEach(t => { (by[groupOf(t)] = by[groupOf(t)] || []).push(t); });
+  state.tasks.filter(t => !t.archived && !t.finished).forEach(t => { (by[groupOf(t)] = by[groupOf(t)] || []).push(t); });
   const n = now();
   const html = GROUPS.filter(([k]) => by[k]).map(([k, label, icon]) => `
     <div class="sg-head">${label} (${by[k].length})</div>
@@ -997,7 +1018,7 @@ function renderSide(r) {
         <span class="si-meta">Turn ${t.turn} · ${fmtStamp(lastActivity(t))} · <span class="num" data-live="side-time" ${ids(t)}>${hoursOf(taskMs(t, n)).hm}</span></span>
       </a>${k === 'gen' || k === 'due' ? `<button class="si-stop" type="button" data-action="toggle-gen" ${ids(t)} title="Stop generating" aria-label="Stop generating">■ Stop</button>` : ''}</li>`).join('')}</ul>`).join('');
   $('#side').innerHTML = `
-    <div class="side-top"><a class="mark" href="#">Turn Meter 2</a><button class="linkbtn" type="button" data-action="new-open">+ New task</button></div>
+    <div class="side-top"><a class="mark" href="#">Turn Meter 2</a><button class="linkbtn" type="button" data-action="new-open" style="white-space:nowrap" title="New task">+ New</button></div>
     ${html || '<p class="side-empty">No tasks yet.</p>'}`;
 }
 
