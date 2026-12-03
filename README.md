@@ -11,6 +11,6 @@ Live: https://likelystudying.github.io/turn-meter2/
 - **15-minute checks** while generating: a chime asks *Still generating* or *Done generating*. Unanswered, counting stops at the check time.
 - **Target 6:00 per task** (under 4:00 is rejected and unpaid), with a 4:00 mark. Chimes at 4:00 and 6:00.
 - **Hubstaff strip.** ON while a turn is running in any task, OFF otherwise. *Hubstaff today* = turn time only.
-- **Sidebar** groups tasks: Check due, Turn, Done generating, Generating, Paused, Not started, Finished.
+- **Sidebar** groups tasks: Check due, Generating, Done generating, Turn, Paused, Not started, Finished.
 
 Single static page (`index.html`), no build step. Data is stored in this browser's localStorage; use Backup and restore to move it. Click the page once after loading so the chime can play (Chrome needs one click before it allows sound).
