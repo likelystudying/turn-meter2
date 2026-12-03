@@ -347,8 +347,37 @@ textarea.inp{ resize:vertical; min-height:64px; line-height:1.5 }
   .controls{ gap:7px; margin-top:16px }
   .hub{ padding:8px 10px; gap:8px }
 }
-/* Very narrow (phone): sidebar goes above the page */
-@media (max-width:560px){
+/* Half-width window: compact sidebar, icon-only Stop, smaller clock */
+@media (max-width:740px){
+  .layout{ grid-template-columns:clamp(132px, 22vw, 170px) minmax(0,1fr) }
+  .side-top .mark{ display:none }
+  .side-top{ justify-content:flex-start }
+  .si-name{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.25 }
+  .si{ grid-template-columns:14px minmax(0,1fr); gap:0 6px; padding:6px 4px; border-radius:9px }
+  .si-name{ font-size:12.5px }
+  .si-meta{ font-size:10.5px }
+  .si-ic{ width:14px; height:14px }
+  .ic-dot{ width:11px; height:11px } .ic-you{ width:9px; height:9px } .ic-idle, .ic-spin{ width:11px; height:11px }
+  .ic-fix{ width:16px; height:16px }
+  .si-stop{ padding:3px 6px; font-size:0 }
+  .si-stop::before{ content:'■'; font-size:11px }
+  .topbar .mark{ display:none }
+  .topbar{ justify-content:flex-end; margin-bottom:10px }
+  .wrap{ padding-left:10px; padding-right:10px; padding-block:12px 50px }
+  .hub{ font-size:12.5px }
+  .hub-what{ font-size:12.5px; flex-basis:140px }
+  .hub-pill{ font-size:9.5px; padding:4px 8px }
+  .face{ padding:14px 12px 12px; border-radius:12px }
+  .plate-name{ font-size:18px }
+  .clock{ font-size:clamp(30px, 8vw, 44px) }
+  .btn{ padding:9px 8px; font-size:12.5px; flex:1 1 30% }
+  .panel{ padding:12px }
+  .util-val{ font-size:20px }
+  .legend, .hint, .row-meta{ font-size:11.5px }
+  .sec-head .eyebrow:last-child{ display:none }
+}
+/* Very narrow: sidebar goes above the page */
+@media (max-width:440px){
   .layout{ display:block }
   .side{ position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); padding-bottom:12px }
 }
